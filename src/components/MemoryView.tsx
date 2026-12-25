@@ -6,9 +6,10 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
-import { Database, Plus, Search, Trash2 } from 'lucide-react';
+import { Check, Database, Plus, Search, Trash2 } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { MemoryItem } from '../types';
+import HoldButton from './HoldButton';
 import { ErrorNotice } from './StatusBadge';
 
 export function MemoryView() {
@@ -237,14 +238,32 @@ export function MemoryView() {
                     <span>source:{item.source_run_id ? item.source_run_id : 'manual'}</span>
                   </div>
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={`Delete memory ${item.id}`}
+                <HoldButton
+                  doneLabel="Deleted"
                   icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                  label="Delete"
-                  onClick={() => handleDelete(item.id)}
-                />
+                  doneIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                  backgroundColor="#2B1D00"
+                  fillColor="#dc3745"
+                  textColor="#FFF3C2"
+                  fillTextColor="#ffffff"
+                  size="sm"
+                  radius={10}
+                  fillDirection="right"
+                  holdTime={2000}
+                  releaseTime={200}
+                  pressScale={0.97}
+                  wave
+                  waveAmplitude={6}
+                  glow
+                  resetAfter={1200}
+                  ariaLabel={`Hold to delete memory ${item.id}`}
+                  className="w-full shrink-0 sm:w-auto"
+                  onHold={() => {
+                    void handleDelete(item.id);
+                  }}
+                >
+                  Hold to delete
+                </HoldButton>
               </li>
             ))}
           </ul>
@@ -267,13 +286,33 @@ export function MemoryView() {
               placeholder={`Type "${scope}" to confirm`}
               className="h-9 rounded-lg border border-rose-400/50 bg-[#2B1D00] px-3 font-mono text-sm text-[#FFF3C2] focus:outline-none"
             />
-            <Button
-              variant="destructive"
+            <HoldButton
+              doneLabel="Cleared"
+              icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+              doneIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+              backgroundColor="#2B1D00"
+              fillColor="#dc3745"
+              textColor="#fecdd3"
+              fillTextColor="#ffffff"
               size="sm"
-              isDisabled={confirmClearScope !== scope}
-              label={`Clear scope "${scope}"`}
-              onClick={handleClearScope}
-            />
+              radius={10}
+              fillDirection="right"
+              holdTime={2000}
+              releaseTime={200}
+              pressScale={0.97}
+              wave
+              waveAmplitude={6}
+              glow
+              resetAfter={1200}
+              disabled={confirmClearScope !== scope}
+              ariaLabel={`Hold to clear scope ${scope}`}
+              className="w-full shrink-0 sm:w-auto"
+              onHold={() => {
+                void handleClearScope();
+              }}
+            >
+              Hold to clear &ldquo;{scope}&rdquo;
+            </HoldButton>
           </div>
         </Banner>
       )}
