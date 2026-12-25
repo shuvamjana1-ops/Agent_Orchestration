@@ -124,7 +124,7 @@ export const MobileSidebar = ({
           type="button"
           aria-label="Open navigation menu"
           onClick={() => setOpen(!open)}
-          className="z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-[#7A5200] bg-[#2B1D00] text-[#FFF3C2] transition-colors hover:border-[#F5D76A] hover:text-[#F5D76A]"
+          className="z-20 flex h-10 w-10 items-center justify-center rounded-lg border border-[#7A5200] bg-[#2B1D00] text-[#FFF3C2] transition-colors hover:border-[#F5D76A] hover:text-[#F5D76A]"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -146,7 +146,7 @@ export const MobileSidebar = ({
               <button
                 type="button"
                 aria-label="Close navigation menu"
-                className="absolute right-5 top-5 z-50 flex h-9 w-9 items-center justify-center rounded-lg border border-[#7A5200] bg-[#2B1D00] text-[#FFF3C2] hover:border-[#F5D76A] hover:text-[#F5D76A]"
+                className="absolute right-5 top-5 z-50 flex h-10 w-10 items-center justify-center rounded-lg border border-[#7A5200] bg-[#2B1D00] text-[#FFF3C2] hover:border-[#F5D76A] hover:text-[#F5D76A]"
                 onClick={() => setOpen(false)}
               >
                 <X className="h-5 w-5" aria-hidden="true" />

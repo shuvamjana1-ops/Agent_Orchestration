@@ -226,24 +226,26 @@ export default function App() {
         id="main-content"
         className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8"
       >
-        {tab === 'new' && (
-          <NewTaskView settings={settings} onRunCreated={handleRunCreated} />
-        )}
-        {tab === 'runs' && (
-          <RunsView
-            selectedRunId={selectedRunId}
-            onSelectRun={setSelectedRunId}
-            onOpenReviewInbox={() => setTab('reviews')}
-          />
-        )}
-        {tab === 'reviews' && (
-          <ReviewInboxView
-            onOpenRun={handleOpenRun}
-            onPendingCountChange={setPendingReviews}
-          />
-        )}
-        {tab === 'memory' && <MemoryView />}
-        {tab === 'settings' && <SettingsView settings={settings} health={health} />}
+        <div className="mx-auto w-full max-w-5xl">
+          {tab === 'new' && (
+            <NewTaskView settings={settings} onRunCreated={handleRunCreated} />
+          )}
+          {tab === 'runs' && (
+            <RunsView
+              selectedRunId={selectedRunId}
+              onSelectRun={setSelectedRunId}
+              onOpenReviewInbox={() => setTab('reviews')}
+            />
+          )}
+          {tab === 'reviews' && (
+            <ReviewInboxView
+              onOpenRun={handleOpenRun}
+              onPendingCountChange={setPendingReviews}
+            />
+          )}
+          {tab === 'memory' && <MemoryView />}
+          {tab === 'settings' && <SettingsView settings={settings} health={health} />}
+        </div>
       </main>
     </div>
   );

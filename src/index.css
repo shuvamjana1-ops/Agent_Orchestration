@@ -143,7 +143,8 @@
 /* Scoped ThreeUI generate-button styles (from sources/generate-button.html) */
 .threeui-gen-wrapper {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  padding: 4px;
   isolation: isolate;
 }
 
@@ -158,7 +159,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem 1.125rem;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
   background-color: var(--button-color);
   color: #2B1D00;
   font-size: 0.9375rem;

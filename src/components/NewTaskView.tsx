@@ -73,7 +73,7 @@ export function NewTaskView({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-5">
       <header className="space-y-1.5">
         <Heading level={1} className="text-2xl font-semibold tracking-tight text-[#FFF3C2]">
           New task
@@ -120,7 +120,7 @@ export function NewTaskView({
                   key={sample}
                   type="button"
                   onClick={() => setTask(sample)}
-                  className="rounded-md border border-[#7A5200] bg-[#2B1D00] px-2.5 py-1 text-xs text-[#F5D76A] transition-colors hover:border-[#F5D76A] hover:bg-[#7A5200]/35"
+                  className="min-h-[32px] rounded-md border border-[#7A5200] bg-[#2B1D00] px-3 py-1.5 text-left text-xs text-[#F5D76A] transition-colors hover:border-[#F5D76A] hover:bg-[#7A5200]/35"
                 >
                   {sample}
                 </button>
@@ -151,7 +151,7 @@ export function NewTaskView({
                 id="provider-select"
                 value={provider}
                 onChange={(e) => setProvider(e.target.value as ProviderChoice)}
-                className="mt-1.5 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
               >
                 <option value="gemini">
                   Gemini ({settings?.providers?.gemini?.default_model ?? 'gemini-helium'})
@@ -169,7 +169,7 @@ export function NewTaskView({
             </div>
 
             <div>
-              <label htmlFor="memory-scope" className="block text-sm font-medium text-[#FFF3C2]">
+              <label htmlFor="memory-scope" className="flex h-5 items-center text-sm font-medium text-[#FFF3C2]">
                 Memory scope
               </label>
               <input
@@ -178,7 +178,7 @@ export function NewTaskView({
                 value={memoryScope}
                 onChange={(e) => setMemoryScope(e.target.value)}
                 disabled={!memoryEnabled}
-                className="mt-1.5 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 font-mono text-sm text-[#FFF3C2] disabled:opacity-45 focus:border-[#F5D76A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 font-mono text-sm text-[#FFF3C2] disabled:opacity-45 focus:border-[#F5D76A] focus:outline-none"
               />
               <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-[#F5D76A]">
                 <input
@@ -198,7 +198,7 @@ export function NewTaskView({
               aria-expanded={showTesting}
               aria-controls="policy-test-controls"
               onClick={() => setShowTesting((prev) => !prev)}
-              className="flex w-full items-center justify-between gap-2 text-xs font-medium text-[#F5D76A] hover:text-[#FFF3C2]"
+              className="flex min-h-[32px] w-full items-center justify-between gap-2 py-1.5 text-xs font-medium text-[#F5D76A] hover:text-[#FFF3C2]"
             >
               <span>Review &amp; policy test controls</span>
               {showTesting ? (
@@ -250,6 +250,8 @@ export function NewTaskView({
               disabled={submitting}
               label="Submit task"
               loadingLabel="Submitting…"
+              wrapperClassName="w-full sm:w-auto"
+              className="w-full sm:w-auto"
             />
           </div>
         </form>

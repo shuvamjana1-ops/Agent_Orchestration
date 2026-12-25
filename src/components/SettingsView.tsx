@@ -15,7 +15,7 @@ export function SettingsView({
 }) {
   if (!settings) {
     return (
-      <Card padding={8} className="mx-auto flex max-w-4xl flex-col items-center justify-center gap-3 rounded-xl border border-[#7A5200] bg-[#4A3200]">
+      <Card padding={8} className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#7A5200] bg-[#4A3200]">
         <Spinner size="md" />
         <Text color="secondary" className="text-sm text-[#F5D76A]">
           Loading configuration…
@@ -25,7 +25,7 @@ export function SettingsView({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <div>
         <Heading level={1} className="text-2xl font-semibold tracking-tight text-[#FFF3C2]">
           Settings

@@ -127,7 +127,7 @@ export function MemoryView() {
                 type="text"
                 value={newScope}
                 onChange={(e) => setNewScope(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 font-mono text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
+                className="mt-1 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 font-mono text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
               />
             </div>
             <div>
@@ -138,7 +138,7 @@ export function MemoryView() {
                 id="new-mem-cat"
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as 'knowledge' | 'preference' | 'episodic')}
-                className="mt-1 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
+                className="mt-1 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
               >
                 <option value="knowledge">Knowledge</option>
                 <option value="preference">Preference</option>
@@ -171,7 +171,7 @@ export function MemoryView() {
         </form>
       </Card>
 
-      <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row">
+      <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="sm:w-48">
           <label htmlFor="filter-scope" className="sr-only">
             Filter scope
@@ -182,21 +182,21 @@ export function MemoryView() {
             value={scope}
             onChange={(e) => setScope(e.target.value)}
             placeholder="all or scope name"
-            className="w-full rounded-lg border border-[#7A5200] bg-[#4A3200] px-3 py-2 font-mono text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-[#7A5200] bg-[#4A3200] px-3 font-mono text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
           />
         </div>
         <div className="relative flex-1">
           <label htmlFor="search-mem" className="sr-only">
             Search memory content
           </label>
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#F5D76A]" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#F5D76A]" aria-hidden="true" />
           <input
             id="search-mem"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search saved memory…"
-            className="w-full rounded-lg border border-[#7A5200] bg-[#4A3200] py-2 pl-9 pr-3 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-[#7A5200] bg-[#4A3200] pl-9 pr-3 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
           />
         </div>
         <Button type="submit" variant="secondary" label="Filter" />
@@ -265,7 +265,7 @@ export function MemoryView() {
               value={confirmClearScope}
               onChange={(e) => setConfirmClearScope(e.target.value)}
               placeholder={`Type "${scope}" to confirm`}
-              className="rounded-lg border border-rose-400/50 bg-[#2B1D00] px-3 py-1.5 font-mono text-sm text-[#FFF3C2] focus:outline-none"
+              className="h-9 rounded-lg border border-rose-400/50 bg-[#2B1D00] px-3 font-mono text-sm text-[#FFF3C2] focus:outline-none"
             />
             <Button
               variant="destructive"
