@@ -2,6 +2,8 @@
 
 Inspectable multi-agent orchestration system built with **Python, FastAPI, LangGraph, Celery + Redis, PostgreSQL, and ChromaDB**, supporting **Gemini** and **OpenAI** through provider adapters. Includes a **Streamlit UI (`ui/`)** and an **Astryx + React interactive web workspace (`src/` + `server.ts`)**.
 
+**Live Demo:** [https://agentorchestration.vercel.app](https://agentorchestration.vercel.app)
+
 ## Architecture
 
 ```text
