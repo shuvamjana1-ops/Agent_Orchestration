@@ -103,6 +103,22 @@ Use the included Python-native Blueprint at **`deploy/render.yaml`** (no AWS ser
 3. Optionally point custom subdomains (`app.your-domain.com`, `api.your-domain.com`) via **Cloudflare DNS** (CNAME to Render endpoints, SSL Full Strict).
 4. `app.core.config.Settings.validate_production_safety()` runs automatically at FastAPI startup and blocks `localhost` CORS/URLs, non-HTTPS `API_BASE_URL` or origins, wildcard `*` origins, placeholder passwords, or unauthenticated mode in production (unless `ALLOW_UNAUTHENTICATED_DEMO=true` is explicitly set).
 
+### Hosting the Web UI on Cloudflare (`wrangler.jsonc`)
+
+This repository includes a Cloudflare Workers Static Assets configuration (`wrangler.jsonc`, `compatibility_date: "2026-12-25"`) and a lightweight proxy Worker (`cloudflare/worker.ts`) that serves the built React SPA from `dist/` and forwards `/api/*` requests to your deployed FastAPI backend (`API_BASE_URL`).
+
+```bash
+# Build static frontend assets
+npm run build
+
+# Configure the HTTPS backend origin and optional server-side bearer token (never commit secrets)
+npx wrangler secret put API_BEARER_TOKEN   # optional; matches API_BEARER_TOKENS on FastAPI
+npx wrangler deploy --var API_BASE_URL:https://api.your-domain.com
+```
+
+- For Cloudflare **Pages** (static assets only without the Worker), run `npm run build`, set output directory to `dist`, and set `VITE_API_BASE_URL=https://api.your-domain.com` (and add your `*.pages.dev` or custom domain to `ALLOWED_ORIGINS` on FastAPI).
+- The Python/FastAPI/LangGraph/Celery/Redis/PostgreSQL/ChromaDB backend continues to run on a Python/Docker host (e.g., `deploy/render.yaml`). Until `API_BASE_URL` is set, `/api/*` returns a clean `503 backend_not_configured` response while the UI loads normally.
+
 ## Safety & Idempotency Guarantees
 
 - **Providers:** Gemini and OpenAI only; API keys live strictly in server environment variables and are never returned by APIs or UI.

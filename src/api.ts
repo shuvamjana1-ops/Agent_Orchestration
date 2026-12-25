@@ -18,8 +18,11 @@ export class ApiError extends Error {
   }
 }
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  const url = API_BASE && path.startsWith('/') ? `${API_BASE}${path}` : path;
+  const res = await fetch(url, {
     ...init,
     headers: {
       Accept: 'application/json',
