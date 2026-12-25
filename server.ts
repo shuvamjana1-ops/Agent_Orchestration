@@ -38,7 +38,8 @@ import type {
 
 const PORT = Number(process.env.PORT || 3000);
 const OWNER_ID = process.env.DEFAULT_OWNER_ID || 'local-user';
-const DATA_DIR = path.resolve('.local_runtime');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+const DATA_DIR = IS_VERCEL ? path.join('/tmp', '.local_runtime') : path.resolve('.local_runtime');
 const STORE_FILE = path.join(DATA_DIR, 'orchestrator_store.json');
 
 interface StoreState {
@@ -312,8 +313,12 @@ function loadStore(): StoreState {
 }
 
 function saveStore(state: StoreState): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STORE_FILE, JSON.stringify(state, null, 2), 'utf-8');
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(STORE_FILE, JSON.stringify(state, null, 2), 'utf-8');
+  } catch (err) {
+    if (!IS_VERCEL) throw err;
+  }
 }
 
 const store = loadStore();
@@ -893,22 +898,31 @@ async function executeRun(run: RunRecord, opts: { skipSimulatedFailure?: boolean
   saveStore(store);
 }
 
+async function executeRunSafely(
+  run: RunRecord,
+  opts: { skipSimulatedFailure?: boolean; reviewerNote?: string } = {},
+): Promise<void> {
+  try {
+    await executeRun(run, opts);
+  } catch (err) {
+    const msg = redactSecrets(err instanceof Error ? err.message : 'Unexpected run error.').slice(0, 600);
+    run.status = 'failed';
+    run.error_code = 'provider_error';
+    run.error_summary = msg;
+    run.completed_at = nowIso();
+    run.active_review_id = null;
+    addEvent(run.id, 'supervisor', 'execute_step', 'run_failed', 'failed', msg);
+    saveStore(store);
+  }
+}
+
 function runInBackground(
   run: RunRecord,
   opts: { skipSimulatedFailure?: boolean; reviewerNote?: string } = {},
   delayMs = 200,
 ): void {
   setTimeout(() => {
-    void executeRun(run, opts).catch((err) => {
-      const msg = redactSecrets(err instanceof Error ? err.message : 'Unexpected run error.').slice(0, 600);
-      run.status = 'failed';
-      run.error_code = 'provider_error';
-      run.error_summary = msg;
-      run.completed_at = nowIso();
-      run.active_review_id = null;
-      addEvent(run.id, 'supervisor', 'execute_step', 'run_failed', 'failed', msg);
-      saveStore(store);
-    });
+    void executeRunSafely(run, opts);
   }, delayMs);
 }
 
@@ -929,7 +943,7 @@ function getProviderStatus() {
   };
 }
 
-async function startServer() {
+export function createApiApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
@@ -1001,7 +1015,7 @@ async function startServer() {
     res.json(store.events[run.id] ?? []);
   });
 
-  app.post('/api/runs', (req: Request, res: Response) => {
+  app.post('/api/runs', async (req: Request, res: Response) => {
     const idemKey = String(req.header('Idempotency-Key') || '').trim().slice(0, 128) || null;
     if (idemKey) {
       const existing = store.runs.find((r) => r.owner_id === OWNER_ID && r.idempotency_key === idemKey);
@@ -1071,8 +1085,12 @@ async function startServer() {
     addEvent(id, 'api', 'enqueue', 'run_queued', 'info', `Run queued for '${provider}' (memory=${memoryEnabled ? 'on' : 'off'}, scope='${scope}').`);
     saveStore(store);
 
-    // Non-blocking background execution transition (mirrors Celery dispatch).
-    runInBackground(run, {}, 200);
+    if (IS_VERCEL) {
+      await executeRunSafely(run, {});
+    } else {
+      // Non-blocking background execution transition (mirrors Celery dispatch).
+      runInBackground(run, {}, 200);
+    }
 
     res.status(202).json(run);
   });
@@ -1093,7 +1111,7 @@ async function startServer() {
     res.json(run);
   });
 
-  app.post('/api/runs/:runId/retry', (req: Request, res: Response) => {
+  app.post('/api/runs/:runId/retry', async (req: Request, res: Response) => {
     const run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === OWNER_ID);
     if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
     try {
@@ -1111,7 +1129,11 @@ async function startServer() {
     run.step_results = [];
     addEvent(run.id, 'user', 'retry', 'run_retried', 'info', `Run re-queued for retry attempt #${run.retry_count}.`);
     saveStore(store);
-    runInBackground(run, { skipSimulatedFailure: true }, 200);
+    if (IS_VERCEL) {
+      await executeRunSafely(run, { skipSimulatedFailure: true });
+    } else {
+      runInBackground(run, { skipSimulatedFailure: true }, 200);
+    }
     res.json(run);
   });
 
@@ -1122,7 +1144,7 @@ async function startServer() {
     res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
   });
 
-  app.post('/api/reviews/:reviewId/decision', (req: Request, res: Response) => {
+  app.post('/api/reviews/:reviewId/decision', async (req: Request, res: Response) => {
     const item = store.reviews.find((r) => r.id === req.params.reviewId && r.owner_id === OWNER_ID);
     if (!item) return res.status(404).json({ code: 'review_not_found', message: 'Review item not found.' });
 
@@ -1194,7 +1216,11 @@ async function startServer() {
       run.checkpoint_step_index += 1;
     }
     saveStore(store);
-    runInBackground(run, { skipSimulatedFailure: true, reviewerNote: validated.reviewer_note }, 200);
+    if (IS_VERCEL) {
+      await executeRunSafely(run, { skipSimulatedFailure: true, reviewerNote: validated.reviewer_note });
+    } else {
+      runInBackground(run, { skipSimulatedFailure: true, reviewerNote: validated.reviewer_note }, 200);
+    }
     res.json(item);
   });
 
@@ -1320,6 +1346,12 @@ async function startServer() {
     res.status(201).json(doc);
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve('dist');
     app.use(express.static(distDir));
@@ -1340,7 +1372,17 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Server failed to start:', err);
-  process.exit(1);
-});
+const isDirectRun =
+  !IS_VERCEL &&
+  typeof process.argv[1] === 'string' &&
+  (process.argv[1].endsWith('/server.ts') ||
+    process.argv[1].endsWith('\\server.ts') ||
+    process.argv[1].endsWith('/server.js') ||
+    process.argv[1].endsWith('\\server.js'));
+
+if (isDirectRun) {
+  startServer().catch((err) => {
+    console.error('Server failed to start:', err);
+    process.exit(1);
+  });
+}

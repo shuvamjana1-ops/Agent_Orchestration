@@ -22,14 +22,19 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const url = API_BASE && path.startsWith('/') ? `${API_BASE}${path}` : path;
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new ApiError('Could not reach the API server.', 0, 'network_error');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = data?.detail ?? data;

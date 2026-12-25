@@ -12,6 +12,43 @@ import { ErrorNotice } from './StatusBadge';
 
 type ProviderChoice = 'gemini' | 'openai';
 
+interface SubmitError {
+  message: string;
+  recovery?: string;
+}
+
+function getSubmitRecoveryHint(err: ApiError): string {
+  const code = err.code ?? '';
+  if (code === 'invalid_scope' || err.status === 400) {
+    return "Use 1–64 lowercase letters, numbers, '-' or '_' for the memory scope.";
+  }
+  if (code === 'provider_not_configured' || err.status === 422) {
+    return 'Set GEMINI_API_KEY or OPENAI_API_KEY in your server environment, or switch to an available provider.';
+  }
+  if (err.status === 403) {
+    return 'Remove shell execution, arbitrary code, or external side-effect requests and submit a bounded read-only or analysis task.';
+  }
+  if (err.status === 401) {
+    return 'Verify your server authentication token configuration and try again.';
+  }
+  if (code === 'queue_unavailable') {
+    return 'Verify Redis and the Celery worker are running, then retry.';
+  }
+  if (
+    code === 'backend_not_configured' ||
+    code === 'invalid_backend_url' ||
+    code === 'unsafe_backend_url' ||
+    code === 'backend_unreachable' ||
+    err.status === 404 ||
+    err.status === 405 ||
+    err.status === 502 ||
+    err.status === 503
+  ) {
+    return 'Ensure the backend API is running and API_BASE_URL (or VITE_API_BASE_URL on static hosts like Vercel or Cloudflare Pages) points to it.';
+  }
+  return 'Check your connection and server availability, then try again.';
+}
+
 export function NewTaskView({
   settings,
   onRunCreated,
@@ -28,7 +65,7 @@ export function NewTaskView({
   const [requestUnknownTool, setRequestUnknownTool] = useState(false);
   const [showTesting, setShowTesting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SubmitError | null>(null);
 
   useEffect(() => {
     if (!providerInitialized && settings) {
@@ -47,7 +84,7 @@ export function NewTaskView({
     e.preventDefault();
     setError(null);
     if (!task.trim()) {
-      setError('Please enter a task description before submitting.');
+      setError({ message: 'Please enter a task description before submitting.' });
       return;
     }
     setSubmitting(true);
@@ -66,7 +103,17 @@ export function NewTaskView({
       setTask('');
       onRunCreated(run);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to create run.');
+      if (err instanceof ApiError) {
+        setError({
+          message: err.message,
+          recovery: getSubmitRecoveryHint(err),
+        });
+      } else {
+        setError({
+          message: 'Failed to create run.',
+          recovery: 'Check your connection and server availability, then try again.',
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -88,12 +135,7 @@ export function NewTaskView({
         className="rounded-xl border border-[#7A5200] bg-[#4A3200]"
       >
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-          {error && (
-            <ErrorNotice
-              message={error}
-              recovery="Check task policy rules or configure missing provider credentials in your server environment."
-            />
-          )}
+          {error && <ErrorNotice message={error.message} recovery={error.recovery} />}
 
           <div>
             <label htmlFor="task-input" className="block text-sm font-medium text-[#FFF3C2]">
@@ -103,7 +145,10 @@ export function NewTaskView({
               id="task-input"
               rows={5}
               value={task}
-              onChange={(e) => setTask(e.target.value)}
+              onChange={(e) => {
+                setTask(e.target.value);
+                if (error) setError(null);
+              }}
               placeholder="e.g., Calculate (145 * 18) / 3 and summarize capacity estimate notes."
               aria-describedby="task-input-hint"
               className="mt-1.5 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3.5 py-2.5 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
@@ -119,7 +164,10 @@ export function NewTaskView({
                 <button
                   key={sample}
                   type="button"
-                  onClick={() => setTask(sample)}
+                  onClick={() => {
+                    setTask(sample);
+                    if (error) setError(null);
+                  }}
                   className="min-h-[32px] rounded-md border border-[#7A5200] bg-[#2B1D00] px-3 py-1.5 text-left text-xs text-[#F5D76A] transition-colors hover:border-[#F5D76A] hover:bg-[#7A5200]/35"
                 >
                   {sample}
@@ -150,7 +198,10 @@ export function NewTaskView({
               <select
                 id="provider-select"
                 value={provider}
-                onChange={(e) => setProvider(e.target.value as ProviderChoice)}
+                onChange={(e) => {
+                  setProvider(e.target.value as ProviderChoice);
+                  if (error) setError(null);
+                }}
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
               >
                 <option value="gemini">
@@ -176,7 +227,10 @@ export function NewTaskView({
                 id="memory-scope"
                 type="text"
                 value={memoryScope}
-                onChange={(e) => setMemoryScope(e.target.value)}
+                onChange={(e) => {
+                  setMemoryScope(e.target.value);
+                  if (error) setError(null);
+                }}
                 disabled={!memoryEnabled}
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 font-mono text-sm text-[#FFF3C2] disabled:opacity-45 focus:border-[#F5D76A] focus:outline-none"
               />
