@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
-import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
-import { ChevronDown, ChevronRight, Play, ShieldAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react';
 import { api, ApiError } from '../api';
+import { RectangleButtons } from '../shaders/neuform-isolated/GenerateButton';
 import type { PublicSettings, RunRecord } from '../types';
-import { Scene } from './GlassAiButtonScene';
 import { ErrorNotice } from './StatusBadge';
 
 type ProviderChoice = 'gemini' | 'openai';
@@ -234,23 +233,24 @@ export function NewTaskView({
             )}
           </div>
 
-          <div className="flex flex-col gap-4 border-t border-[#7A5200] pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-xs tabular-nums text-[#F5D76A]/90">
-                Active budgets: max {settings?.budgets.max_plan_steps ?? 4} steps &middot;{' '}
-                {settings?.budgets.max_tool_calls_per_run ?? 6} tool calls &middot;{' '}
-                {settings?.budgets.max_step_retries ?? 2} retries.
-              </p>
-              <Button
-                type="submit"
-                variant="primary"
-                isLoading={submitting}
-                isDisabled={submitting}
-                icon={<Play className="h-4 w-4" aria-hidden="true" />}
-                label={submitting ? 'Submitting…' : 'Submit task'}
-              />
-            </div>
-            <Scene className="shader-frame--submit" />
+          <div className="flex flex-col-reverse gap-3 border-t border-[#7A5200] pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs tabular-nums text-[#F5D76A]/90">
+              Active budgets: max {settings?.budgets.max_plan_steps ?? 4} steps &middot;{' '}
+              {settings?.budgets.max_tool_calls_per_run ?? 6} tool calls &middot;{' '}
+              {settings?.budgets.max_step_retries ?? 2} retries.
+            </p>
+            <RectangleButtons
+              variant="generate-button"
+              mode="dark"
+              hue={0}
+              saturation={1.0}
+              brightness={1.0}
+              type="submit"
+              isLoading={submitting}
+              disabled={submitting}
+              label="Submit task"
+              loadingLabel="Submitting…"
+            />
           </div>
         </form>
       </Card>

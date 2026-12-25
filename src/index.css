@@ -140,30 +140,286 @@
   outline-offset: 2px;
 }
 
-.shader-frame {
+/* Scoped ThreeUI generate-button styles (from sources/generate-button.html) */
+.threeui-gen-wrapper {
   position: relative;
-  width: 100%;
-  height: 280px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid #7A5200;
-  background: #a8b0bd;
+  display: inline-block;
+  isolation: isolate;
 }
 
-.shader-frame--submit {
-  height: 118px;
+.threeui-gen-btn {
+  --border-radius: 24px;
+  --padding: 4px;
+  --transition: 0.4s;
+  --button-color: #B78400;
+  --highlight-color-hue: 46deg;
+  position: relative;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1.125rem;
+  background-color: var(--button-color);
+  color: #2B1D00;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow:
+    inset 0px 1px 1px rgba(255, 243, 194, 0.55),
+    inset 0px 2px 2px rgba(245, 215, 106, 0.35),
+    inset 0px 4px 4px rgba(245, 215, 106, 0.18),
+    inset 0px 8px 8px rgba(255, 243, 194, 0.08),
+    inset 0px -8px 14px rgba(43, 29, 0, 0.22),
+    0px 2px 6px rgba(43, 29, 0, 0.45),
+    0px 8px 18px rgba(43, 29, 0, 0.35);
+  border: solid 1px #F5D76A;
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  transition:
+    box-shadow var(--transition),
+    border var(--transition),
+    background-color var(--transition);
 }
 
-@media (min-width: 640px) {
-  .shader-frame {
-    height: 300px;
-  }
+.threeui-gen-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.8;
+}
 
-  .shader-frame--submit {
-    width: 300px;
-    height: 116px;
-    flex-shrink: 0;
+.threeui-gen-btn::before {
+  content: "";
+  position: absolute;
+  top: calc(0px - var(--padding));
+  left: calc(0px - var(--padding));
+  width: calc(100% + var(--padding) * 2);
+  height: calc(100% + var(--padding) * 2);
+  border-radius: calc(var(--border-radius) + var(--padding));
+  pointer-events: none;
+  background-image: linear-gradient(0deg, rgba(43, 29, 0, 0.45), rgba(43, 29, 0, 0.85));
+  z-index: -1;
+  transition:
+    box-shadow var(--transition),
+    filter var(--transition);
+  box-shadow:
+    0 -8px 8px -6px rgba(43, 29, 0, 0) inset,
+    0 -16px 16px -8px rgba(43, 29, 0, 0) inset,
+    1px 1px 1px rgba(245, 215, 106, 0.25),
+    2px 2px 2px rgba(122, 82, 0, 0.22),
+    -1px -1px 1px rgba(43, 29, 0, 0.45),
+    -2px -2px 2px rgba(43, 29, 0, 0.3);
+}
+
+.threeui-gen-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(
+    0deg,
+    #FFF3C2,
+    #F5D76A,
+    rgba(245, 215, 106, 0.45),
+    12%,
+    transparent
+  );
+  background-position: 0 0;
+  opacity: 0;
+  transition: opacity var(--transition), filter var(--transition);
+}
+
+.threeui-gen-letter {
+  position: relative;
+  display: inline-block;
+  color: rgba(43, 29, 0, 0.8);
+  animation: threeui-letter-anim 2s ease-in-out infinite;
+  transition: color var(--transition), text-shadow var(--transition), opacity var(--transition);
+}
+
+@keyframes threeui-letter-anim {
+  50% {
+    text-shadow: 0 0 6px rgba(255, 243, 194, 0.7);
+    color: #2B1D00;
   }
+}
+
+.threeui-gen-svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-right: 0.5rem;
+  fill: #2B1D00;
+  animation: threeui-flicker 2s linear infinite;
+  animation-delay: 0.5s;
+  filter: drop-shadow(0 0 3px rgba(255, 243, 194, 0.55));
+  transition: fill var(--transition), filter var(--transition), opacity var(--transition);
+}
+
+@keyframes threeui-flicker {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.threeui-gen-txt-wrapper {
+  position: relative;
+  display: grid;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.threeui-gen-txt-1,
+.threeui-gen-txt-2 {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.threeui-gen-txt-1 {
+  animation: threeui-appear-anim 0.6s ease-in-out forwards;
+}
+
+.threeui-gen-txt-2 {
+  opacity: 0;
+}
+
+@keyframes threeui-appear-anim {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.threeui-gen-btn[data-loading="true"] .threeui-gen-txt-1 {
+  animation: threeui-opacity-anim 0.25s ease-in-out forwards;
+}
+
+.threeui-gen-btn[data-loading="true"] .threeui-gen-txt-2 {
+  animation: threeui-opacity-anim 0.25s ease-in-out reverse forwards;
+}
+
+@keyframes threeui-opacity-anim {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.threeui-gen-btn:focus-visible .threeui-gen-letter {
+  animation:
+    threeui-focused-letter-anim 1s ease-in-out forwards,
+    threeui-letter-anim 1.2s ease-in-out infinite;
+  animation-delay: 0s, 1s;
+}
+
+@keyframes threeui-focused-letter-anim {
+  0%,
+  100% {
+    filter: blur(0px);
+  }
+  50% {
+    transform: scale(1.6);
+    filter: blur(6px) brightness(115%) drop-shadow(-12px 6px 10px rgba(245, 215, 106, 0.75));
+  }
+}
+
+.threeui-gen-btn:focus-visible .threeui-gen-svg,
+.threeui-gen-btn[data-loading="true"] .threeui-gen-svg {
+  animation-duration: 1.2s;
+  animation-delay: 0.2s;
+}
+
+.threeui-gen-btn:focus-visible::before {
+  box-shadow:
+    0 -8px 12px -6px rgba(255, 243, 194, 0.35) inset,
+    0 -16px 16px -8px rgba(245, 215, 106, 0.3) inset,
+    1px 1px 1px rgba(255, 243, 194, 0.28),
+    2px 2px 2px rgba(245, 215, 106, 0.14),
+    -1px -1px 1px rgba(43, 29, 0, 0.4),
+    -2px -2px 2px rgba(43, 29, 0, 0.25);
+}
+
+.threeui-gen-btn:focus-visible::after {
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+  filter: brightness(105%);
+}
+
+.threeui-gen-letter:nth-child(1) { animation-delay: 0s; }
+.threeui-gen-letter:nth-child(2) { animation-delay: 0.08s; }
+.threeui-gen-letter:nth-child(3) { animation-delay: 0.16s; }
+.threeui-gen-letter:nth-child(4) { animation-delay: 0.24s; }
+.threeui-gen-letter:nth-child(5) { animation-delay: 0.32s; }
+.threeui-gen-letter:nth-child(6) { animation-delay: 0.40s; }
+.threeui-gen-letter:nth-child(7) { animation-delay: 0.48s; }
+.threeui-gen-letter:nth-child(8) { animation-delay: 0.56s; }
+.threeui-gen-letter:nth-child(9) { animation-delay: 0.64s; }
+.threeui-gen-letter:nth-child(10) { animation-delay: 0.72s; }
+.threeui-gen-letter:nth-child(11) { animation-delay: 0.80s; }
+.threeui-gen-letter:nth-child(12) { animation-delay: 0.88s; }
+.threeui-gen-letter:nth-child(13) { animation-delay: 0.96s; }
+
+.threeui-gen-btn:active {
+  border: solid 1px #FFF3C2;
+  background-color: #9e7100;
+}
+
+.threeui-gen-btn:active::before {
+  box-shadow:
+    0 -8px 12px -6px rgba(255, 243, 194, 0.7) inset,
+    0 -16px 16px -8px rgba(245, 215, 106, 0.65) inset,
+    1px 1px 1px rgba(255, 243, 194, 0.35),
+    2px 2px 2px rgba(245, 215, 106, 0.2),
+    -1px -1px 1px rgba(43, 29, 0, 0.45),
+    -2px -2px 2px rgba(43, 29, 0, 0.3);
+}
+
+.threeui-gen-btn:active::after {
+  opacity: 0.75;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+  filter: brightness(120%);
+}
+
+.threeui-gen-btn:active .threeui-gen-letter {
+  text-shadow: 0 0 2px rgba(255, 243, 194, 0.85);
+  color: #2B1D00;
+  animation: none;
+}
+
+.threeui-gen-btn:hover {
+  border: solid 1px #FFF3C2;
+  background-color: #c99200;
+}
+
+.threeui-gen-btn:hover::before {
+  box-shadow:
+    0 -8px 8px -6px rgba(255, 243, 194, 0.65) inset,
+    0 -16px 16px -8px rgba(245, 215, 106, 0.4) inset,
+    1px 1px 1px rgba(255, 243, 194, 0.3),
+    2px 2px 2px rgba(245, 215, 106, 0.16),
+    -1px -1px 1px rgba(43, 29, 0, 0.45),
+    -2px -2px 2px rgba(43, 29, 0, 0.3);
+}
+
+.threeui-gen-btn:hover::after {
+  opacity: 0.48;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+}
+
+.threeui-gen-btn:hover .threeui-gen-svg {
+  fill: #2B1D00;
+  filter:
+    drop-shadow(0 0 4px rgba(255, 243, 194, 0.9))
+    drop-shadow(0 -2px 4px rgba(122, 82, 0, 0.55));
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
