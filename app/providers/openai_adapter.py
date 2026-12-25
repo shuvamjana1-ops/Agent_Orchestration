@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from app.core.security import redact_secrets
 from app.providers.base import (
     LLMProvider,
     LLMResponse,
@@ -13,14 +14,17 @@ from app.providers.base import (
     ProviderTransientError,
 )
 
+_PLACEHOLDER_KEYS = {"", "your-openai-api-key-here", "change-me"}
+
 
 class OpenAIProvider(LLMProvider):
     provider_name = "openai"
 
     def __init__(self, api_key: str, model_name: str = "gpt-4o-mini", timeout_seconds: int = 30) -> None:
-        if not api_key or not api_key.strip():
+        cleaned = (api_key or "").strip()
+        if cleaned in _PLACEHOLDER_KEYS:
             raise ProviderConfigError("OPENAI_API_KEY is missing. Set it in .env outside the UI.")
-        self._api_key = api_key.strip()
+        self._api_key = cleaned
         self.model_name = model_name
         self.timeout_seconds = timeout_seconds
 
@@ -55,11 +59,11 @@ class OpenAIProvider(LLMProvider):
         try:
             resp = client.chat.completions.create(**kwargs)
         except openai.RateLimitError as exc:
-            raise ProviderTransientError(f"OpenAI rate limit: {exc}") from exc
+            raise ProviderTransientError(f"OpenAI rate limit: {redact_secrets(str(exc))}") from exc
         except (openai.APITimeoutError, openai.APIConnectionError, openai.InternalServerError) as exc:
-            raise ProviderTransientError(f"OpenAI transient error: {exc}") from exc
+            raise ProviderTransientError(f"OpenAI transient error: {redact_secrets(str(exc))}") from exc
         except openai.APIError as exc:
-            raise ProviderPermanentError(f"OpenAI request failed: {exc}") from exc
+            raise ProviderPermanentError(f"OpenAI request failed: {redact_secrets(str(exc))}") from exc
 
         latency_ms = int((time.monotonic() - started) * 1000)
         content = resp.choices[0].message.content or ""

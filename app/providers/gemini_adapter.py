@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from app.core.security import redact_secrets
 from app.providers.base import (
     LLMProvider,
     LLMResponse,
@@ -12,6 +13,8 @@ from app.providers.base import (
     ProviderPermanentError,
     ProviderTransientError,
 )
+
+_PLACEHOLDER_KEYS = {"", "MY_GEMINI_API_KEY", "your-gemini-api-key-here", "change-me"}
 
 
 class GeminiProvider(LLMProvider):
@@ -23,9 +26,10 @@ class GeminiProvider(LLMProvider):
         model_name: str = "gemini-helium",
         timeout_seconds: int = 30,
     ) -> None:
-        if not api_key or not api_key.strip() or api_key.strip() == "MY_GEMINI_API_KEY":
+        cleaned = (api_key or "").strip()
+        if cleaned in _PLACEHOLDER_KEYS:
             raise ProviderConfigError("GEMINI_API_KEY is missing. Set it in .env outside the UI.")
-        self._api_key = api_key.strip()
+        self._api_key = cleaned
         self.model_name = model_name
         self.timeout_seconds = timeout_seconds
 
@@ -44,7 +48,10 @@ class GeminiProvider(LLMProvider):
         except ImportError as exc:
             raise ProviderConfigError("Python package 'google-genai' is not installed.") from exc
 
-        client = genai.Client(api_key=self._api_key)
+        client = genai.Client(
+            api_key=self._api_key,
+            http_options={"timeout": self.timeout_seconds * 1000},
+        )
         started = time.monotonic()
         kwargs: dict[str, Any] = {
             "model": self.model_name,
@@ -57,7 +64,7 @@ class GeminiProvider(LLMProvider):
         try:
             interaction = client.interactions.create(**kwargs)
         except Exception as exc:
-            msg = str(exc)
+            msg = redact_secrets(str(exc))
             if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "timeout" in msg.lower():
                 raise ProviderTransientError(f"Gemini transient/quota error: {msg}") from exc
             raise ProviderPermanentError(f"Gemini request failed: {msg}") from exc

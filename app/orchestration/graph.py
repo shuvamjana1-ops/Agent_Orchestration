@@ -349,7 +349,7 @@ def build_orchestration_graph(
                 }
             tool_summary = rec.output_summary
 
-        # Optional specialist synthesis call when using live OpenAI/Anthropic provider.
+        # Optional specialist synthesis call when using live OpenAI/Gemini provider.
         output_text = tool_summary
         if provider.provider_name != "deterministic":
             model_calls += 1

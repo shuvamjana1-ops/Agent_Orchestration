@@ -39,7 +39,7 @@ services:
     plan: starter
     healthCheckPath: /api/health/ready
     preDeployCommand: alembic upgrade head
-    dockerCommand: uvicorn app.api.main:app --host 0.0.0.0 --port 8000
+    dockerCommand: sh -c "uvicorn app.api.main:app --host 0.0.0.0 --port ${PORT:-8000}"
     envVars:
       - key: APP_ENV
         value: production
@@ -54,7 +54,9 @@ services:
       - key: API_BEARER_TOKENS
         sync: false # token1:owner-id
       - key: DATABASE_URL
-        sync: false # postgresql+psycopg://... (from Render Postgres internal URL)
+        fromDatabase:
+          name: agent-orch-postgres
+          property: connectionString
       - key: LANGGRAPH_DATABASE_URL
         fromDatabase:
           name: agent-orch-postgres
@@ -97,7 +99,9 @@ services:
       - key: APP_ENV
         value: production
       - key: DATABASE_URL
-        sync: false # same postgresql+psycopg://... DSN as API
+        fromDatabase:
+          name: agent-orch-postgres
+          property: connectionString
       - key: LANGGRAPH_DATABASE_URL
         fromDatabase:
           name: agent-orch-postgres
@@ -135,7 +139,8 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: starter
-    dockerCommand: streamlit run ui/streamlit_app.py --server.port=8501 --server.address=0.0.0.0
+    healthCheckPath: /_stcore/health
+    dockerCommand: sh -c "streamlit run ui/streamlit_app.py --server.port=${PORT:-8501} --server.address=0.0.0.0"
     envVars:
       - key: STREAMLIT_API_BASE_URL
         sync: false # e.g., https://api.your-domain.com

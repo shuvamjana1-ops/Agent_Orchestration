@@ -8,7 +8,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app.core.config import get_settings
+from app.core.config import get_settings, normalize_sqlalchemy_url
 from app.db.models import Base
 
 config = context.config
@@ -16,7 +16,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # Prefer DATABASE_URL from environment/settings so secrets never live in alembic.ini.
-database_url = os.getenv("DATABASE_URL") or get_settings().database_url
+database_url = normalize_sqlalchemy_url(os.getenv("DATABASE_URL") or get_settings().database_url)
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata

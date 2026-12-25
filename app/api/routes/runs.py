@@ -171,6 +171,19 @@ def create_run(
         run.error_code = "queue_unavailable"
         run.error_summary = f"Failed to enqueue run in Celery/Redis: {type(exc).__name__}"
         run.completed_at = datetime.now(timezone.utc)
+        max_seq = db.execute(select(func.max(RunEvent.sequence)).where(RunEvent.run_id == run.id)).scalar()
+        db.add(
+            RunEvent(
+                run_id=run.id,
+                sequence=int(max_seq or 0) + 1,
+                actor="api",
+                node="enqueue",
+                event_type="run_failed",
+                outcome="failed",
+                summary=run.error_summary,
+                metadata_json={"error_code": "queue_unavailable"},
+            )
+        )
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

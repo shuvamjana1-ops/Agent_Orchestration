@@ -8,7 +8,7 @@ from typing import Iterator
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import get_settings
+from app.core.config import get_settings, normalize_sqlalchemy_url
 from app.db.models import User
 
 _engine = None
@@ -19,7 +19,7 @@ def get_engine():
     global _engine
     if _engine is None:
         settings = get_settings()
-        _engine = create_engine(settings.database_url, pool_pre_ping=True, future=True)
+        _engine = create_engine(normalize_sqlalchemy_url(settings.database_url), pool_pre_ping=True, future=True)
     return _engine
 
 

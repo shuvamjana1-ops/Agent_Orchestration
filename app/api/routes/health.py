@@ -27,7 +27,10 @@ def _probe_dependencies(settings: Settings, db: Session) -> dict[str, dict[str, 
         import redis
 
         client = redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
-        client.ping()
+        try:
+            client.ping()
+        finally:
+            client.close()
         deps["redis"] = {"status": "ok", "detail": "reachable"}
     except Exception as exc:
         deps["redis"] = {"status": "error", "detail": f"unreachable ({type(exc).__name__})"}

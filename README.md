@@ -97,11 +97,11 @@ Use the included Python-native Blueprint at **`deploy/render.yaml`** (no AWS ser
    - `API_BASE_URL` (e.g., `https://api.your-domain.com`)
    - `ALLOWED_ORIGINS` (e.g., `https://app.your-domain.com` — never `localhost` or `*`)
    - `API_BEARER_TOKENS` (`<strong-random-token>:<owner-id>`)
-   - `DATABASE_URL` (`postgresql+psycopg://...` matching the Render Postgres instance)
    - `GEMINI_API_KEY` and/or `OPENAI_API_KEY`
    - `STREAMLIT_API_BASE_URL` and `STREAMLIT_API_TOKEN`
+   (`DATABASE_URL` and `LANGGRAPH_DATABASE_URL` are wired automatically from Render Postgres and normalized to `postgresql+psycopg://` for SQLAlchemy + `psycopg3`.)
 3. Optionally point custom subdomains (`app.your-domain.com`, `api.your-domain.com`) via **Cloudflare DNS** (CNAME to Render endpoints, SSL Full Strict).
-4. `app.core.config.Settings.validate_production_safety()` runs automatically at FastAPI startup and blocks `localhost` CORS/URLs, wildcard `*` origins, placeholder passwords, or unauthenticated mode in production (unless `ALLOW_UNAUTHENTICATED_DEMO=true` is explicitly set).
+4. `app.core.config.Settings.validate_production_safety()` runs automatically at FastAPI startup and blocks `localhost` CORS/URLs, non-HTTPS `API_BASE_URL` or origins, wildcard `*` origins, placeholder passwords, or unauthenticated mode in production (unless `ALLOW_UNAUTHENTICATED_DEMO=true` is explicitly set).
 
 ## Safety & Idempotency Guarantees
 

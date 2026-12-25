@@ -88,28 +88,42 @@ def _run_graph(run_id: str, *, resume_payload: dict[str, Any] | None = None) -> 
             if run.status != "running":
                 return {"status": "skipped_duplicate", "run_id": run_id, "current_status": run.status}
             review_id = str(resume_payload.get("review_id") or "")
-            if review_id:
-                existing_resume = db.execute(
-                    select(RunEvent.id)
-                    .where(
-                        RunEvent.run_id == run.id,
-                        RunEvent.event_type == "resume_started",
-                        RunEvent.metadata_json["review_id"].as_string() == review_id,
-                    )
-                    .limit(1)
-                ).scalar_one_or_none()
-                if existing_resume:
-                    return {"status": "skipped_duplicate_resume", "run_id": run_id, "review_id": review_id}
-                _append_event(
-                    db,
-                    run_id=run.id,
-                    actor="worker",
-                    node="resume_claim",
-                    event_type="resume_started",
-                    outcome="info",
-                    summary=f"Worker claimed checkpoint resume for review {review_id}.",
-                    metadata={"review_id": review_id, "checkpoint_id": run.checkpoint_id},
+            if not review_id:
+                return {"status": "rejected_invalid_resume", "run_id": run_id, "reason": "missing_review_id"}
+            review_item = db.execute(
+                select(ReviewItem).where(
+                    ReviewItem.id == review_id,
+                    ReviewItem.run_id == run.id,
+                    ReviewItem.owner_id == run.owner_id,
                 )
+            ).scalar_one_or_none()
+            if (
+                review_item is None
+                or review_item.state != "decided"
+                or review_item.decision != resume_payload.get("action")
+            ):
+                return {"status": "rejected_invalid_resume", "run_id": run_id, "review_id": review_id}
+            existing_resume = db.execute(
+                select(RunEvent.id)
+                .where(
+                    RunEvent.run_id == run.id,
+                    RunEvent.event_type == "resume_started",
+                    RunEvent.metadata_json["review_id"].as_string() == review_id,
+                )
+                .limit(1)
+            ).scalar_one_or_none()
+            if existing_resume:
+                return {"status": "skipped_duplicate_resume", "run_id": run_id, "review_id": review_id}
+            _append_event(
+                db,
+                run_id=run.id,
+                actor="worker",
+                node="resume_claim",
+                event_type="resume_started",
+                outcome="info",
+                summary=f"Worker claimed checkpoint resume for review {review_id}.",
+                metadata={"review_id": review_id, "checkpoint_id": run.checkpoint_id},
+            )
 
         if resume_payload is None:
             assert_transition(run.status, "running")

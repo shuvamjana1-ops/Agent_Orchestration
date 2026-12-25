@@ -512,8 +512,11 @@ function invokeSafeTool(
 
 type ProviderName = 'gemini' | 'openai';
 
+const OPENAI_PLACEHOLDERS = new Set(['', 'your-openai-api-key-here', 'change-me']);
+
 function isOpenAIConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY?.trim());
+  const key = process.env.OPENAI_API_KEY?.trim() ?? '';
+  return !OPENAI_PLACEHOLDERS.has(key);
 }
 
 async function callOpenAIChat(params: {
@@ -634,7 +637,7 @@ async function executeRun(run: RunRecord, opts: { skipSimulatedFailure?: boolean
     }
 
     const memoryContext = memories
-      .map((m) => `- [${m.category}] ${m.content}`)
+      .map((m) => frameUntrustedData(`memory:${m.id}`, `[${m.category}] ${m.content}`, 2000))
       .join('\n');
 
     const useLiveModel = !run.request_unknown_tool && (run.provider === 'gemini' || run.provider === 'openai');
@@ -825,7 +828,7 @@ async function executeRun(run: RunRecord, opts: { skipSimulatedFailure?: boolean
       const activeMemories = run.memory_enabled
         ? store.memory
             .filter((m) => run.matched_memory_ids.includes(m.id) && m.owner_id === run.owner_id && !m.deleted_at)
-            .map((m) => `- [${m.category}] ${m.content}`)
+            .map((m) => frameUntrustedData(`memory:${m.id}`, `[${m.category}] ${m.content}`, 2000))
             .join('\n')
         : '';
       const evidenceLines = run.step_results.map((s) =>
@@ -958,7 +961,7 @@ async function startServer() {
         local_store: { status: 'ok', detail: 'File-backed preview state (.local_runtime/)' },
         postgresql_redis_chroma: {
           status: 'external',
-          detail: 'Run `docker compose up -d` + FastAPI/Celery/Streamlit for full stack (files included in repo).',
+          detail: 'Run docker compose up -d + FastAPI/Celery/Streamlit for full stack (files included in repo).',
         },
       },
     });
@@ -1295,7 +1298,7 @@ async function startServer() {
     if (!title || !content) {
       return res.status(422).json({ code: 'invalid_document', message: 'Title and content are required.' });
     }
-    if (containsSecret(content)) {
+    if (containsSecret(title) || containsSecret(content)) {
       return res.status(422).json({ code: 'secret_detected', message: 'Refused to store document containing secret-like credentials.' });
     }
     let scope = 'default';

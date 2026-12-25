@@ -161,6 +161,9 @@ def submit_review_decision(
         # Restore pending state so reviewer can retry safely when Redis/Celery recovers.
         item.state = prev_state
         item.decision = None
+        item.reviewer_id = None
+        item.reviewer_note = None
+        item.edited_instructions = None
         item.decision_idempotency_key = None
         item.decided_at = None
         run.status = prev_run_status

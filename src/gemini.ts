@@ -4,9 +4,11 @@ export const GEMINI_FREE_MODEL = 'gemini-helium';
 
 let cachedClient: GoogleGenAI | null = null;
 
+const GEMINI_PLACEHOLDERS = new Set(['', 'MY_GEMINI_API_KEY', 'your-gemini-api-key-here', 'change-me']);
+
 export function isGeminiConfigured(): boolean {
   const key = process.env.GEMINI_API_KEY?.trim() ?? '';
-  return Boolean(key && key !== 'MY_GEMINI_API_KEY');
+  return !GEMINI_PLACEHOLDERS.has(key);
 }
 
 export function getGeminiClient(): GoogleGenAI {

@@ -1,4 +1,4 @@
-"""Typed provider interface and structured errors for OpenAI / Anthropic adapters."""
+"""Typed provider interface and structured errors for OpenAI / Gemini adapters."""
 
 from __future__ import annotations
 

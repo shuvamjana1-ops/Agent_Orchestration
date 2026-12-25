@@ -44,7 +44,7 @@ def create_document(
     owner_id: str = Depends(get_current_owner),
     db: Session = Depends(get_db),
 ):
-    if contains_secret(body.content):
+    if contains_secret(body.title) or contains_secret(body.content):
         raise HTTPException(
             status_code=422,
             detail={"code": "secret_detected", "message": "Refused to store document containing secret-like credentials."},

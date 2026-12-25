@@ -9,6 +9,16 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def normalize_sqlalchemy_url(url: str) -> str:
+    """Normalize managed Postgres DSNs (postgres:// or postgresql://) to psycopg3 SQLAlchemy dialect."""
+    cleaned = (url or "").strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+    if cleaned.startswith("postgresql://"):
+        return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+    return cleaned
+
+
 class Settings(BaseSettings):
     """Typed configuration. Secrets are read strictly from environment."""
 
@@ -112,6 +122,8 @@ class Settings(BaseSettings):
         api_url = self.api_base_url.lower()
         if "localhost" in api_url or "127.0.0.1" in api_url:
             errors.append("API_BASE_URL must not point to localhost in production.")
+        if not api_url.startswith("https://"):
+            errors.append("API_BASE_URL must use https:// in production.")
 
         for label, dsn in (
             ("DATABASE_URL", self.database_url),
