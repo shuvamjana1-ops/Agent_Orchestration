@@ -1,0 +1,143 @@
+# Render Blueprint — Python-native deployment for Agent Orchestration System
+# No AWS resources or Cloudflare Workers required. Cloudflare can manage DNS/TLS in front of the custom domain.
+# Fill in all `sync: false` secrets in the Render dashboard before deploying.
+
+databases:
+  - name: agent-orch-postgres
+    plan: free
+    databaseName: agent_orchestrator
+    user: orchestrator
+
+services:
+  - type: keyvalue
+    name: agent-orch-redis
+    plan: free
+    ipAllowList: [] # internal private network only
+
+  - type: pserv
+    name: agent-orch-chromadb
+    runtime: docker
+    plan: starter
+    image:
+      url: docker.io/chromadb/chroma:0.5.20
+    envVars:
+      - key: IS_PERSISTENT
+        value: "TRUE"
+      - key: PERSIST_DIRECTORY
+        value: /chroma/chroma
+      - key: ANONYMIZED_TELEMETRY
+        value: "FALSE"
+    disk:
+      name: chroma-data
+      mountPath: /chroma/chroma
+      sizeGB: 1
+
+  - type: web
+    name: agent-orch-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/health/ready
+    preDeployCommand: alembic upgrade head
+    dockerCommand: uvicorn app.api.main:app --host 0.0.0.0 --port 8000
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_NAME
+        value: Agent Orchestration System
+      - key: API_BASE_URL
+        sync: false # e.g., https://api.your-domain.com
+      - key: ALLOWED_ORIGINS
+        sync: false # e.g., https://app.your-domain.com (never localhost or *)
+      - key: AUTH_MODE
+        value: bearer_token
+      - key: API_BEARER_TOKENS
+        sync: false # token1:owner-id
+      - key: DATABASE_URL
+        sync: false # postgresql+psycopg://... (from Render Postgres internal URL)
+      - key: LANGGRAPH_DATABASE_URL
+        fromDatabase:
+          name: agent-orch-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: agent-orch-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: agent-orch-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: agent-orch-redis
+          type: keyvalue
+          property: connectionString
+      - key: CHROMA_HOST
+        value: agent-orch-chromadb
+      - key: CHROMA_PORT
+        value: "8000"
+      - key: CHROMA_USE_HTTP
+        value: "true"
+      - key: DEFAULT_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+
+  - type: worker
+    name: agent-orch-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    dockerCommand: celery -A app.workers.celery_app:celery_app worker --loglevel=INFO --concurrency=2
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # same postgresql+psycopg://... DSN as API
+      - key: LANGGRAPH_DATABASE_URL
+        fromDatabase:
+          name: agent-orch-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: agent-orch-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: agent-orch-redis
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: agent-orch-redis
+          type: keyvalue
+          property: connectionString
+      - key: CHROMA_HOST
+        value: agent-orch-chromadb
+      - key: CHROMA_PORT
+        value: "8000"
+      - key: CHROMA_USE_HTTP
+        value: "true"
+      - key: DEFAULT_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+
+  - type: web
+    name: agent-orch-ui
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    dockerCommand: streamlit run ui/streamlit_app.py --server.port=8501 --server.address=0.0.0.0
+    envVars:
+      - key: STREAMLIT_API_BASE_URL
+        sync: false # e.g., https://api.your-domain.com
+      - key: STREAMLIT_API_TOKEN
+        sync: false # matches a token in API_BEARER_TOKENS

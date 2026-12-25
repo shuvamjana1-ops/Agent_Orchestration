@@ -1,0 +1,6 @@
+{
+  "name": "Agent Orchestration System",
+  "description": "Inspectable multi-agent orchestration with LangGraph supervisor, bounded allowlisted tools, durable checkpoints, human-in-the-loop review, and scoped long-term memory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

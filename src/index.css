@@ -1,0 +1,175 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/core/tailwind-theme.css";
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  --color-espresso: #2B1D00;
+  --color-umber: #4A3200;
+  --color-bronze: #7A5200;
+  --color-amber-gold: #B78400;
+  --color-champagne: #F5D76A;
+  --color-cream: #FFF3C2;
+}
+
+/* Override Astryx theme tokens with warm luxury espresso/gold dark-mode palette */
+[data-astryx-theme="neutral"] {
+  color-scheme: dark;
+  --color-background-body: #2B1D00;
+  --color-background-surface: #4A3200;
+  --color-background-card: #4A3200;
+  --color-background-popover: #3E2900;
+  --color-background-muted: #2B1D00;
+  --color-background-inverted: #FFF3C2;
+  --color-background-error-inverted: #be123c;
+
+  --color-accent: #B78400;
+  --color-accent-muted: rgba(183, 132, 0, 0.24);
+  --color-neutral: rgba(245, 215, 106, 0.14);
+  --color-overlay: rgba(20, 12, 0, 0.78);
+  --color-overlay-hover: rgba(245, 215, 106, 0.12);
+  --color-overlay-pressed: rgba(245, 215, 106, 0.2);
+
+  --color-text-primary: #FFF3C2;
+  --color-text-secondary: #F5D76A;
+  --color-text-accent: #F5D76A;
+  --color-text-disabled: rgba(255, 243, 194, 0.48);
+  --color-text-placeholder: rgba(245, 215, 106, 0.56);
+
+  --color-icon-primary: #FFF3C2;
+  --color-icon-secondary: #F5D76A;
+  --color-icon-accent: #F5D76A;
+  --color-icon-disabled: rgba(255, 243, 194, 0.42);
+
+  --color-on-dark: #FFF3C2;
+  --color-on-light: #2B1D00;
+  --color-on-accent: #2B1D00;
+
+  --color-border: #7A5200;
+  --color-border-emphasized: #F5D76A;
+  --color-border-control: #7A5200;
+  --color-tint-hover: #F5D76A;
+
+  --color-info: #F5D76A;
+  --color-info-muted: rgba(183, 132, 0, 0.22);
+  --color-on-info: #2B1D00;
+  --color-text-info: #F5D76A;
+  --color-on-info-muted: #FFF3C2;
+  --color-border-info: #B78400;
+
+  --color-success: #34d399;
+  --color-success-muted: rgba(6, 78, 59, 0.62);
+  --color-on-success: #022c22;
+  --color-text-success: #a7f3d0;
+  --color-on-success-muted: #d1fae5;
+  --color-border-success: rgba(52, 211, 153, 0.55);
+
+  --color-warning: #F5D76A;
+  --color-warning-muted: rgba(183, 132, 0, 0.3);
+  --color-on-warning: #2B1D00;
+  --color-text-warning: #F5D76A;
+  --color-on-warning-muted: #FFF3C2;
+  --color-border-warning: rgba(245, 215, 106, 0.65);
+
+  --color-error: #fb7185;
+  --color-error-muted: rgba(136, 19, 55, 0.55);
+  --color-on-error: #2B1D00;
+  --color-text-error: #fecdd3;
+  --color-on-error-muted: #ffe4e6;
+  --color-border-error: rgba(251, 113, 133, 0.55);
+
+  /* Harmonized badge/category surface palette */
+  --color-background-green: #143d2c;
+  --color-border-green: rgba(52, 211, 153, 0.45);
+  --color-icon-green: #6ee7b7;
+  --color-text-green: #a7f3d0;
+
+  --color-background-yellow: #5c3f00;
+  --color-border-yellow: rgba(245, 215, 106, 0.55);
+  --color-icon-yellow: #F5D76A;
+  --color-text-yellow: #FFF3C2;
+
+  --color-background-red: #581c2b;
+  --color-border-red: rgba(251, 113, 133, 0.48);
+  --color-icon-red: #fda4af;
+  --color-text-red: #ffe4e6;
+
+  --color-background-blue: #1c324a;
+  --color-border-blue: rgba(125, 211, 252, 0.48);
+  --color-icon-blue: #7dd3fc;
+  --color-text-blue: #e0f2fe;
+
+  --color-background-orange: #5a3407;
+  --color-border-orange: rgba(245, 190, 90, 0.5);
+  --color-icon-orange: #F5D76A;
+  --color-text-orange: #FFF3C2;
+
+  --color-background-gray: #3b2800;
+  --color-border-gray: #7A5200;
+  --color-icon-gray: #F5D76A;
+  --color-text-gray: #FFF3C2;
+}
+
+@layer base {
+  html, body {
+    background-color: #2B1D00;
+    color: #FFF3C2;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
+  }
+
+  ::selection {
+    background-color: #B78400;
+    color: #2B1D00;
+  }
+
+  input, textarea, select {
+    color-scheme: dark;
+  }
+}
+
+/* Crisp keyboard focus indicator across Astryx and custom controls */
+:focus-visible {
+  outline: 2px solid #F5D76A;
+  outline-offset: 2px;
+}
+
+.shader-frame {
+  position: relative;
+  width: 100%;
+  height: 280px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #7A5200;
+  background: #a8b0bd;
+}
+
+.shader-frame--submit {
+  height: 118px;
+}
+
+@media (min-width: 640px) {
+  .shader-frame {
+    height: 300px;
+  }
+
+  .shader-frame--submit {
+    width: 300px;
+    height: 116px;
+    flex-shrink: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

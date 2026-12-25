@@ -1,0 +1,282 @@
+import { useEffect, useState } from 'react';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { Text } from '@astryxdesign/core/Text';
+import { Database, Plus, Search, Trash2 } from 'lucide-react';
+import { api, ApiError } from '../api';
+import type { MemoryItem } from '../types';
+import { ErrorNotice } from './StatusBadge';
+
+export function MemoryView() {
+  const [items, setItems] = useState<MemoryItem[]>([]);
+  const [scope, setScope] = useState('all');
+  const [query, setQuery] = useState('');
+  const [newScope, setNewScope] = useState('default');
+  const [newCategory, setNewCategory] = useState<'knowledge' | 'preference' | 'episodic'>('knowledge');
+  const [newContent, setNewContent] = useState('');
+  const [confirmClearScope, setConfirmClearScope] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const load = async () => {
+    try {
+      const list = await api.listMemory(scope, query);
+      setItems(list);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load memory items.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, [scope]);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    load();
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    setSaving(true);
+    try {
+      await api.createMemory({
+        scope: newScope.trim() || 'default',
+        category: newCategory,
+        content: newContent,
+      });
+      setNewContent('');
+      setNotice('Saved scoped memory item.');
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to save memory.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setError(null);
+    try {
+      await api.deleteMemory(id);
+      setNotice(`Deleted memory item ${id}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete memory item.');
+    }
+  };
+
+  const handleClearScope = async () => {
+    if (scope === 'all' || confirmClearScope !== scope) return;
+    setError(null);
+    try {
+      const res = await api.clearMemoryScope(scope);
+      setConfirmClearScope('');
+      setNotice(`Cleared ${res.deleted_count} item(s) in scope '${res.scope}'.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not clear scope.');
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <Heading level={1} className="text-2xl font-semibold tracking-tight text-[#FFF3C2]">
+          Memory
+        </Heading>
+        <Text color="secondary" className="mt-1 block text-sm text-[#F5D76A]">
+          Inspect, search, add, and delete owner-scoped long-term memory. Secrets and hidden chain-of-thought are blocked before storage.
+        </Text>
+      </div>
+
+      {error && <ErrorNotice message={error} />}
+      {notice && (
+        <Banner
+          status="success"
+          container="card"
+          isDismissable
+          onDismiss={() => setNotice(null)}
+          title={notice}
+        />
+      )}
+
+      <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
+        <form onSubmit={handleSave} className="space-y-3">
+          <Heading level={2} className="text-sm font-semibold text-[#FFF3C2]">
+            Save memory note
+          </Heading>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="new-mem-scope" className="block text-xs font-medium text-[#F5D76A]">
+                Scope
+              </label>
+              <input
+                id="new-mem-scope"
+                type="text"
+                value={newScope}
+                onChange={(e) => setNewScope(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 font-mono text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-mem-cat" className="block text-xs font-medium text-[#F5D76A]">
+                Category
+              </label>
+              <select
+                id="new-mem-cat"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value as 'knowledge' | 'preference' | 'episodic')}
+                className="mt-1 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
+              >
+                <option value="knowledge">Knowledge</option>
+                <option value="preference">Preference</option>
+                <option value="episodic">Episodic</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="new-mem-content" className="block text-xs font-medium text-[#F5D76A]">
+              Content
+            </label>
+            <textarea
+              id="new-mem-content"
+              rows={2}
+              value={newContent}
+              onChange={(e) => setNewContent(e.target.value)}
+              placeholder="Concise fact or preference to remember within this scope…"
+              className="mt-1 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            isLoading={saving}
+            isDisabled={saving}
+            icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+            label={saving ? 'Saving…' : 'Save memory'}
+          />
+        </form>
+      </Card>
+
+      <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row">
+        <div className="sm:w-48">
+          <label htmlFor="filter-scope" className="sr-only">
+            Filter scope
+          </label>
+          <input
+            id="filter-scope"
+            type="text"
+            value={scope}
+            onChange={(e) => setScope(e.target.value)}
+            placeholder="all or scope name"
+            className="w-full rounded-lg border border-[#7A5200] bg-[#4A3200] px-3 py-2 font-mono text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+          />
+        </div>
+        <div className="relative flex-1">
+          <label htmlFor="search-mem" className="sr-only">
+            Search memory content
+          </label>
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#F5D76A]" aria-hidden="true" />
+          <input
+            id="search-mem"
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search saved memory…"
+            className="w-full rounded-lg border border-[#7A5200] bg-[#4A3200] py-2 pl-9 pr-3 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+          />
+        </div>
+        <Button type="submit" variant="secondary" label="Filter" />
+      </form>
+
+      {loading ? (
+        <Card padding={8} className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#7A5200] bg-[#4A3200]">
+          <Spinner size="md" />
+          <Text color="secondary" className="text-sm text-[#F5D76A]">
+            Loading memory items…
+          </Text>
+        </Card>
+      ) : items.length === 0 ? (
+        <Card padding={6} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
+          <EmptyState
+            icon={<Database className="h-8 w-8 text-[#F5D76A]" aria-hidden="true" />}
+            title="No memory items found"
+            description="No memory items matched this scope and search query."
+          />
+        </Card>
+      ) : (
+        <Card padding={0} className="overflow-hidden rounded-xl border border-[#7A5200] bg-[#4A3200]">
+          <ul className="divide-y divide-[#7A5200]/70">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="text-sm leading-relaxed text-[#FFF3C2]">{item.content}</p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#F5D76A]/85">
+                    <span className="capitalize font-medium text-[#F5D76A]">{item.category}</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span className="font-mono tabular-nums">{item.id}</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span className="font-mono">scope:{item.scope}</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>source:{item.source_run_id ? item.source_run_id : 'manual'}</span>
+                  </div>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`Delete memory ${item.id}`}
+                  icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                  label="Delete"
+                  onClick={() => handleDelete(item.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {scope.trim() && scope.trim().toLowerCase() !== 'all' && (
+        <Banner
+          status="error"
+          container="card"
+          title={`Clear scope "${scope}"`}
+          description={`Type "${scope}" below to confirm deleting every active memory item in this scope.`}
+        >
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              aria-label={`Confirm scope name ${scope}`}
+              value={confirmClearScope}
+              onChange={(e) => setConfirmClearScope(e.target.value)}
+              placeholder={`Type "${scope}" to confirm`}
+              className="rounded-lg border border-rose-400/50 bg-[#2B1D00] px-3 py-1.5 font-mono text-sm text-[#FFF3C2] focus:outline-none"
+            />
+            <Button
+              variant="destructive"
+              size="sm"
+              isDisabled={confirmClearScope !== scope}
+              label={`Clear scope "${scope}"`}
+              onClick={handleClearScope}
+            />
+          </div>
+        </Banner>
+      )}
+    </div>
+  );
+}
