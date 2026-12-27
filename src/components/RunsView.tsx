@@ -22,6 +22,7 @@ import { formatDuration } from '../orchestrator/engine';
 import type { RunEvent, RunRecord } from '../types';
 import { ErrorNotice, StatusBadge } from './StatusBadge';
 import { FormattedOutput } from './FormattedOutput';
+import { ExecutionGraph } from './ExecutionGraph';
 
 export function RunsView({
   selectedRunId,
@@ -191,10 +192,22 @@ export function RunsView({
             )}
             {detail.deterministic_mode && (
               <Banner
-                status="info"
+                status={detail.fallback_reason ? 'warning' : 'info'}
                 container="section"
-                title="Historical local run"
-                description="Created before providers were narrowed to Gemini and OpenAI."
+                title={
+                  detail.fallback_reason
+                    ? 'Demo fallback active (live provider quota reached)'
+                    : detail.simulate_tool_failure || detail.request_unknown_tool
+                      ? 'Deterministic test mode'
+                      : 'Demo fallback mode'
+                }
+                description={
+                  detail.fallback_reason
+                    ? `Live provider '${detail.provider}' hit a rate limit or quota error, so this run used safe deterministic planning and verified tool outputs. (${detail.fallback_reason})`
+                    : detail.simulate_tool_failure || detail.request_unknown_tool
+                      ? 'Skipped live LLM calls so the policy and human-in-the-loop review checkpoint can be exercised deterministically.'
+                      : 'Completed using bounded deterministic planning and verified tool outputs.'
+                }
               />
             )}
             {!detail.memory_enabled ? (
@@ -270,6 +283,10 @@ export function RunsView({
             <span className="text-xs text-[#F5D76A]/80">
               Supervisor plan, tool outputs, and trace events
             </span>
+          </div>
+
+          <div className="mb-5">
+            <ExecutionGraph run={detail} events={events} />
           </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
@@ -494,6 +511,11 @@ export function RunsView({
                           : formatDuration(run.started_at, run.completed_at)}
                       </span>
                       {!run.memory_enabled && <span>Memory off</span>}
+                      {run.deterministic_mode && (
+                        <span className="text-[#F5D76A]">
+                          {run.fallback_reason ? 'Demo fallback' : 'Test mode'}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <StatusBadge status={run.status} />

@@ -10,7 +10,7 @@ import { RectangleButtons } from '../shaders/neuform-isolated/GenerateButton';
 import type { PublicSettings, RunRecord } from '../types';
 import { ErrorNotice } from './StatusBadge';
 
-type ProviderChoice = 'gemini' | 'openai';
+type ProviderChoice = 'gemini' | 'openai' | 'groq' | 'openrouter';
 
 interface SubmitError {
   message: string;
@@ -20,10 +20,10 @@ interface SubmitError {
 function getSubmitRecoveryHint(err: ApiError): string {
   const code = err.code ?? '';
   if (code === 'invalid_scope' || err.status === 400) {
-    return "Use 1–64 lowercase letters, numbers, '-' or '_' for the memory scope.";
+    return "Use 1–64 lowercase letters, numbers, '-' or '_', and select an allowlisted model.";
   }
   if (code === 'provider_not_configured' || err.status === 422) {
-    return 'Set GEMINI_API_KEY or OPENAI_API_KEY in your server environment, or switch to an available provider.';
+    return 'Set GEMINI_API_KEY, OPENAI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY in your server environment, or switch to an available provider.';
   }
   if (err.status === 403) {
     return 'Remove shell execution, arbitrary code, or external side-effect requests and submit a bounded read-only or analysis task.';
@@ -58,6 +58,7 @@ export function NewTaskView({
 }) {
   const [task, setTask] = useState('');
   const [provider, setProvider] = useState<ProviderChoice>('gemini');
+  const [selectedModel, setSelectedModel] = useState<string>('');
   const [providerInitialized, setProviderInitialized] = useState(false);
   const [memoryEnabled, setMemoryEnabled] = useState(true);
   const [memoryScope, setMemoryScope] = useState('default');
@@ -71,14 +72,23 @@ export function NewTaskView({
     if (!providerInitialized && settings) {
       if (settings.providers?.gemini?.configured) {
         setProvider('gemini');
+        setSelectedModel(settings.providers.gemini.default_model);
+      } else if (settings.providers?.groq?.configured) {
+        setProvider('groq');
+        setSelectedModel(settings.providers.groq.default_model);
+      } else if (settings.providers?.openrouter?.configured) {
+        setProvider('openrouter');
+        setSelectedModel(settings.providers.openrouter.default_model);
       } else if (settings.providers?.openai?.configured) {
         setProvider('openai');
+        setSelectedModel(settings.providers.openai.default_model);
       }
       setProviderInitialized(true);
     }
   }, [settings, providerInitialized]);
 
   const selectedProvider = settings?.providers?.[provider];
+  const providerModels = selectedProvider?.models ?? [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,6 +103,7 @@ export function NewTaskView({
         {
           task: task.trim(),
           provider,
+          model: selectedModel || selectedProvider?.default_model || undefined,
           memory_enabled: memoryEnabled,
           memory_scope: memoryScope.trim() || 'default',
           simulate_tool_failure: simulateFailure,
@@ -160,6 +171,8 @@ export function NewTaskView({
               {[
                 'Calculate (240 * 15) / 4 and check today date',
                 'Search safety checklist notes and count words',
+                'Inspect JSON: {"service":"orchestrator","runs":42,"healthy":true}',
+                'Summarize CSV:\nregion,runs,errors\nus-east,120,2\neu-west,85,0',
               ].map((sample) => (
                 <button
                   key={sample}
@@ -170,7 +183,7 @@ export function NewTaskView({
                   }}
                   className="min-h-[32px] rounded-md border border-[#7A5200] bg-[#2B1D00] px-3 py-1.5 text-left text-xs text-[#F5D76A] transition-colors hover:border-[#F5D76A] hover:bg-[#7A5200]/35"
                 >
-                  {sample}
+                  {sample.split('\n')[0]}
                 </button>
               ))}
             </div>
@@ -199,7 +212,9 @@ export function NewTaskView({
                 id="provider-select"
                 value={provider}
                 onChange={(e) => {
-                  setProvider(e.target.value as ProviderChoice);
+                  const next = e.target.value as ProviderChoice;
+                  setProvider(next);
+                  setSelectedModel(settings?.providers?.[next]?.default_model ?? '');
                   if (error) setError(null);
                 }}
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
@@ -210,7 +225,35 @@ export function NewTaskView({
                 <option value="openai">
                   OpenAI ({settings?.providers?.openai?.default_model ?? 'gpt-4o-mini'})
                 </option>
+                <option value="groq">
+                  Groq ({settings?.providers?.groq?.default_model ?? 'openai/gpt-oss-120b'})
+                </option>
+                <option value="openrouter">
+                  OpenRouter ({settings?.providers?.openrouter?.default_model ?? 'openrouter/free'})
+                </option>
               </select>
+              {providerModels.length > 1 && (
+                <div className="mt-2">
+                  <label htmlFor="model-select" className="block text-xs font-medium text-[#F5D76A]">
+                    {provider === 'groq' ? 'Groq model' : provider === 'openrouter' ? 'OpenRouter model' : 'Model'}
+                  </label>
+                  <select
+                    id="model-select"
+                    value={selectedModel || selectedProvider?.default_model || providerModels[0]}
+                    onChange={(e) => {
+                      setSelectedModel(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    className="mt-1 h-9 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-2.5 font-mono text-xs text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
+                  >
+                    {providerModels.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {selectedProvider && !selectedProvider.configured && (
                 <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[#F5D76A]">
                   <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

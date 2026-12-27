@@ -61,11 +61,26 @@ export function SettingsView({
             <div key={name} className="flex flex-wrap items-start justify-between gap-2 py-3">
               <div>
                 <p className="text-sm font-medium text-[#FFF3C2]">
-                  <span>{name === 'openai' ? 'OpenAI' : name === 'gemini' ? 'Gemini' : name}</span>{' '}
+                  <span>
+                    {name === 'openai'
+                      ? 'OpenAI'
+                      : name === 'gemini'
+                        ? 'Gemini'
+                        : name === 'groq'
+                          ? 'Groq'
+                          : name === 'openrouter'
+                            ? 'OpenRouter'
+                            : name}
+                  </span>{' '}
                   <span className="font-mono text-xs font-normal text-[#F5D76A]">
                     ({info.default_model})
                   </span>
                 </p>
+                {info.models && info.models.length > 1 && (
+                  <p className="mt-0.5 font-mono text-[11px] text-[#FFF3C2]/75">
+                    Models: {info.models.join(', ')}
+                  </p>
+                )}
                 {info.reason && <p className="mt-0.5 text-xs text-[#F5D76A]/85">{info.reason}</p>}
               </div>
               <Badge

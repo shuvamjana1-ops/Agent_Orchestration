@@ -49,6 +49,8 @@ export interface RunEvent {
   created_at: string;
 }
 
+export type ProviderName = 'gemini' | 'openai' | 'groq' | 'openrouter';
+
 export interface RunRecord {
   id: string;
   owner_id: string;
@@ -57,13 +59,14 @@ export interface RunRecord {
   task: string;
   task_title: string;
   status: RunStatus;
-  provider: 'gemini' | 'openai';
+  provider: ProviderName;
   model: string;
   memory_enabled: boolean;
   memory_scope: string;
   simulate_tool_failure: boolean;
   request_unknown_tool: boolean;
   deterministic_mode: boolean;
+  fallback_reason?: string | null;
   budgets: RunBudgets;
   plan: BoundedPlan | null;
   matched_memory_ids: string[];
@@ -145,7 +148,7 @@ export interface PublicSettings {
   default_memory_scope: string;
   providers: Record<
     string,
-    { configured: boolean; default_model: string; reason: string | null }
+    { configured: boolean; default_model: string; models?: string[]; reason: string | null }
   >;
   budgets: RunBudgets;
   tools: Array<{

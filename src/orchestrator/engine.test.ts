@@ -8,9 +8,15 @@ import {
   containsSecret,
   detectInjectionSignals,
   evaluateTaskPolicy,
+  inspectCsvText,
+  inspectJsonText,
+  isPrivateOrLoopbackIp,
+  isQuotaOrRateLimitError,
   redactSecrets,
   safeEvaluateArithmetic,
+  stripHtmlToText,
   validateReviewDecision,
+  validateSafeHttpsUrl,
   validateScopeName,
 } from './engine';
 
@@ -153,4 +159,72 @@ test('parseAndValidatePlan enforces schema, fixed specialists, and step bounds',
       }),
     ),
   );
+});
+
+test('csv_inspect parses quoted rows and computes numeric summaries', () => {
+  const res = inspectCsvText('region,runs,errors\n"us-east",120,2\n"eu-west",80,0');
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.deepEqual(res.headers, ['region', 'runs', 'errors']);
+    assert.equal(res.row_count, 2);
+    assert.equal(res.numeric_summary.runs.mean, 100);
+    assert.equal(res.numeric_summary.errors.max, 2);
+  }
+  assert.equal(inspectCsvText('only_header').ok, false);
+});
+
+test('json_inspect summarizes structure and rejects invalid JSON', () => {
+  const res = inspectJsonText('{"service":"orchestrator","nested":{"ok":true}}');
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.equal(res.root_type, 'object');
+    assert.equal(res.key_count, 2);
+    assert.equal(res.max_depth, 2);
+    assert.deepEqual(res.keys, ['service', 'nested']);
+  }
+  assert.equal(inspectJsonText('{bad json').ok, false);
+});
+
+test('url_fetch validation enforces HTTPS and blocks loopback, private, and metadata targets', () => {
+  assert.equal(validateSafeHttpsUrl('https://example.com/data').ok, true);
+  assert.equal(validateSafeHttpsUrl('http://example.com/data').ok, false);
+  assert.equal(validateSafeHttpsUrl('https://user:pass@example.com').ok, false);
+  assert.equal(validateSafeHttpsUrl('https://localhost/secret').ok, false);
+  assert.equal(validateSafeHttpsUrl('https://127.0.0.1/admin').ok, false);
+  assert.equal(validateSafeHttpsUrl('https://169.254.169.254/latest/meta-data').ok, false);
+  assert.equal(validateSafeHttpsUrl('https://10.0.0.5/internal').ok, false);
+  assert.equal(isPrivateOrLoopbackIp('::ffff:127.0.0.1'), true);
+  assert.equal(isPrivateOrLoopbackIp('192.168.1.10'), true);
+  assert.equal(isPrivateOrLoopbackIp('93.184.216.34'), false);
+  assert.equal(
+    stripHtmlToText('<html><script>alert(1)</script><body><h1>Hello</h1> &amp; world</body></html>'),
+    'Hello & world',
+  );
+});
+
+test('quota detection, Groq key redaction, and planner triggers for new tools', () => {
+  assert.equal(isQuotaOrRateLimitError(new Error('429 Rate limit exceeded')), true);
+  assert.equal(isQuotaOrRateLimitError(new Error('You have no credits remaining')), true);
+  assert.equal(isQuotaOrRateLimitError(new Error('Invalid JSON response')), false);
+
+  const fakeGroqKey = 'gsk_' + 'abc123def456ghi789jkl012';
+  assert.equal(containsSecret(fakeGroqKey), true);
+  assert.equal(redactSecrets(`auth=${fakeGroqKey}`).includes(fakeGroqKey), false);
+
+  const fakeOpenRouterKey = 'sk-or-v1-' + 'abc123def456ghi789jkl012';
+  assert.equal(containsSecret(fakeOpenRouterKey), true);
+  assert.equal(redactSecrets(`auth=${fakeOpenRouterKey}`).includes(fakeOpenRouterKey), false);
+
+  assert.equal(checkToolAuthorization('research_synthesis', 'url_fetch').allowed, true);
+  assert.equal(checkToolAuthorization('task_execution', 'csv_inspect').allowed, true);
+  assert.equal(checkToolAuthorization('task_execution', 'json_inspect').allowed, true);
+
+  const jsonPlan = buildDeterministicPlan('Inspect JSON: {"a":1,"b":2}');
+  assert.ok(jsonPlan.steps.some((s) => s.tool_name === 'json_inspect'));
+
+  const csvPlan = buildDeterministicPlan('Summarize CSV:\nregion,runs\nus-east,10\neu-west,20');
+  assert.ok(csvPlan.steps.some((s) => s.tool_name === 'csv_inspect'));
+
+  const urlPlan = buildDeterministicPlan('Fetch https://example.com/status.txt');
+  assert.ok(urlPlan.steps.some((s) => s.tool_name === 'url_fetch'));
 });

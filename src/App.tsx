@@ -119,11 +119,11 @@ function SidebarContent({
               Local workspace
             </p>
             <p className="truncate text-[11px] text-[#F5D76A]/85">
-              Gemini &middot; OpenAI
+              Gemini &middot; OpenAI &middot; Groq &middot; OpenRouter
             </p>
           </motion.div>
         ) : (
-          <p className="text-center text-[10px] font-medium text-[#F5D76A]/80" title="Gemini · OpenAI">
+          <p className="text-center text-[10px] font-medium text-[#F5D76A]/80" title="Gemini · OpenAI · Groq · OpenRouter">
             API
           </p>
         )}

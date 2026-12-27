@@ -3,8 +3,23 @@ import type { BoundedPlan, PlanStep, ReviewAction, RunBudgets, RunStatus } from 
 export const ALLOWED_SPECIALISTS = new Set(['research_synthesis', 'task_execution'] as const);
 
 export const ALLOWED_TOOLS: Record<string, Set<string>> = {
-  research_synthesis: new Set(['document_search', 'datetime_info', 'text_metrics']),
-  task_execution: new Set(['calculator', 'datetime_info', 'document_search', 'text_metrics']),
+  research_synthesis: new Set([
+    'document_search',
+    'datetime_info',
+    'text_metrics',
+    'csv_inspect',
+    'json_inspect',
+    'url_fetch',
+  ]),
+  task_execution: new Set([
+    'calculator',
+    'datetime_info',
+    'document_search',
+    'text_metrics',
+    'csv_inspect',
+    'json_inspect',
+    'url_fetch',
+  ]),
 };
 
 export const ALL_ALLOWLISTED_TOOLS = new Set([
@@ -12,6 +27,9 @@ export const ALL_ALLOWLISTED_TOOLS = new Set([
   'datetime_info',
   'document_search',
   'text_metrics',
+  'csv_inspect',
+  'json_inspect',
+  'url_fetch',
 ]);
 
 export const DEFAULT_BUDGETS: RunBudgets = {
@@ -36,7 +54,8 @@ export const ALLOWED_TRANSITIONS: Record<RunStatus, Set<RunStatus>> = {
 };
 
 const SECRET_PATTERNS = [
-  /\bsk-(?:proj-|ant-)?[A-Za-z0-9_\-]{16,}\b/g,
+  /\bsk-(?:or-v1-|proj-|ant-)?[A-Za-z0-9_\-]{16,}\b/g,
+  /\bgsk_[A-Za-z0-9]{20,}\b/g,
   /\bAIza[0-9A-Za-z_\-]{20,}\b/g,
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
@@ -392,6 +411,42 @@ export function buildDeterministicPlan(task: string, requestUnknownTool = false)
       completion_condition: 'Text metrics succeeds.',
     });
   }
+  const urlMatch = task.match(/https:\/\/[^\s"'<>]+/i);
+  if (urlMatch) {
+    steps.push({
+      step_id: `s${steps.length + 1}`,
+      title: 'Fetch HTTPS page safely',
+      specialist: 'research_synthesis',
+      tool_name: 'url_fetch',
+      tool_args: { url: urlMatch[0].replace(/[.,;)]+$/, '') },
+      expected_output: 'Read-only plain-text excerpt from HTTPS URL.',
+      completion_condition: 'Safe URL fetch succeeds.',
+    });
+  }
+  const jsonCandidate = extractJsonSnippet(task);
+  if (jsonCandidate) {
+    steps.push({
+      step_id: `s${steps.length + 1}`,
+      title: 'Inspect structured JSON',
+      specialist: 'task_execution',
+      tool_name: 'json_inspect',
+      tool_args: { json: jsonCandidate },
+      expected_output: 'Schema summary and bounded JSON preview.',
+      completion_condition: 'JSON inspect succeeds.',
+    });
+  }
+  const csvCandidate = extractCsvSnippet(task);
+  if (csvCandidate) {
+    steps.push({
+      step_id: `s${steps.length + 1}`,
+      title: 'Inspect CSV dataset',
+      specialist: 'task_execution',
+      tool_name: 'csv_inspect',
+      tool_args: { csv: csvCandidate },
+      expected_output: 'Column headers, row count, and numeric summary.',
+      completion_condition: 'CSV inspect succeeds.',
+    });
+  }
   if (steps.length === 0 || /\b(doc|note|policy|summary|summarize|research|memory|find|search|architecture)\b/.test(lower)) {
     steps.push({
       step_id: `s${steps.length + 1}`,
@@ -404,6 +459,269 @@ export function buildDeterministicPlan(task: string, requestUnknownTool = false)
     });
   }
   return { summary: 'Bounded deterministic supervisor plan.', steps: steps.slice(0, 4) };
+}
+
+export function isQuotaOrRateLimitError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    /\b429\b/.test(msg) ||
+    msg.includes('rate limit') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('insufficient_quota') ||
+    msg.includes('no credits remaining') ||
+    msg.includes('quota exceeded')
+  );
+}
+
+export function isPrivateOrLoopbackIp(ipOrHost: string): boolean {
+  const host = ipOrHost.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '::' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === 'metadata.google.internal'
+  ) {
+    return true;
+  }
+  const v4Mapped = host.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  const candidate = v4Mapped ? v4Mapped[1] : host;
+  const ipv4 = candidate.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (host.includes(':')) {
+    if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80') || host.startsWith('ff')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function validateSafeHttpsUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; error: string } {
+  const cleaned = (rawUrl || '').trim();
+  if (!cleaned || cleaned.length > 2000) {
+    return { ok: false, error: 'URL must be between 1 and 2,000 characters.' };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    return { ok: false, error: 'Invalid URL format.' };
+  }
+  if (parsed.protocol !== 'https:') {
+    return { ok: false, error: 'Only https:// URLs are permitted by read-only fetch policy.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'URLs with embedded credentials are not permitted.' };
+  }
+  if (isPrivateOrLoopbackIp(parsed.hostname)) {
+    return { ok: false, error: 'Private, loopback, and internal metadata hosts are blocked.' };
+  }
+  return { ok: true, url: parsed };
+}
+
+export function stripHtmlToText(html: string, maxChars = 2000): string {
+  const stripped = (html || '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped.slice(0, maxChars);
+}
+
+export function extractJsonSnippet(task: string): string | null {
+  const start = task.search(/[\[{]/);
+  if (start === -1) return null;
+  const openChar = task[start];
+  const closeChar = openChar === '{' ? '}' : ']';
+  const end = task.lastIndexOf(closeChar);
+  if (end <= start) return null;
+  const slice = task.slice(start, end + 1).trim();
+  try {
+    JSON.parse(slice);
+    return slice;
+  } catch {
+    return null;
+  }
+}
+
+export function extractCsvSnippet(task: string): string | null {
+  const lines = task
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.includes(','));
+  if (lines.length >= 2) {
+    const firstCols = lines[0].split(',').length;
+    if (firstCols >= 2) return lines.join('\n');
+  }
+  const labeled = task.match(/\bcsv\s*:\s*([\s\S]+)$/i);
+  if (labeled) {
+    const body = labeled[1].trim();
+    if (body.includes(',') && body.includes('\n')) return body;
+  }
+  return null;
+}
+
+export function parseCsvRows(rawCsv: string, maxRows = 50, maxCols = 20): { rows: string[][]; truncated: boolean } {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  let truncated = false;
+  const src = rawCsv.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      if (row.length < maxCols) row.push(field.trim());
+      field = '';
+    } else if (ch === '\n') {
+      if (row.length < maxCols) row.push(field.trim());
+      field = '';
+      if (row.some((c) => c.length > 0)) {
+        if (rows.length >= maxRows) {
+          truncated = true;
+          break;
+        }
+        rows.push(row);
+      }
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (!truncated && (field.length > 0 || row.length > 0)) {
+    if (row.length < maxCols) row.push(field.trim());
+    if (row.some((c) => c.length > 0)) rows.push(row);
+  }
+  return { rows, truncated };
+}
+
+export function inspectCsvText(rawCsv: string, maxRows = 50, maxCols = 20):
+  | {
+      ok: true;
+      headers: string[];
+      row_count: number;
+      column_count: number;
+      numeric_summary: Record<string, { count: number; min: number; max: number; mean: number }>;
+      sample_rows: Record<string, string>[];
+      truncated: boolean;
+    }
+  | { ok: false; error: string } {
+  const cleaned = (rawCsv || '').trim();
+  if (!cleaned) return { ok: false, error: 'CSV input is empty.' };
+  if (cleaned.length > 50_000) return { ok: false, error: 'CSV input exceeds 50,000 characters.' };
+  const { rows, truncated } = parseCsvRows(cleaned, maxRows + 1, maxCols);
+  if (rows.length < 2) {
+    return { ok: false, error: 'Provide at least a header row and one data row of CSV.' };
+  }
+  const headers = rows[0].map((h, i) => (h || `col_${i + 1}`).slice(0, 60));
+  const dataRows = rows.slice(1);
+  const numeric_summary: Record<string, { count: number; min: number; max: number; mean: number }> = {};
+
+  headers.forEach((header, colIdx) => {
+    const nums = dataRows
+      .map((r) => (r[colIdx] ?? '').replace(/,/g, ''))
+      .filter((v) => v !== '' && !Number.isNaN(Number(v)) && Number.isFinite(Number(v)))
+      .map((v) => Number(v));
+    if (nums.length > 0 && nums.length === dataRows.filter((r) => (r[colIdx] ?? '').trim() !== '').length) {
+      const min = Math.min(...nums);
+      const max = Math.max(...nums);
+      const mean = Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(4));
+      numeric_summary[header] = { count: nums.length, min, max, mean };
+    }
+  });
+
+  const sample_rows = dataRows.slice(0, 5).map((r) => {
+    const obj: Record<string, string> = {};
+    headers.forEach((h, i) => {
+      obj[h] = (r[i] ?? '').slice(0, 120);
+    });
+    return obj;
+  });
+
+  return {
+    ok: true,
+    headers,
+    row_count: dataRows.length,
+    column_count: headers.length,
+    numeric_summary,
+    sample_rows,
+    truncated,
+  };
+}
+
+export function inspectJsonText(rawJson: string):
+  | {
+      ok: true;
+      root_type: string;
+      key_count: number | null;
+      item_count: number | null;
+      max_depth: number;
+      keys: string[];
+      preview: string;
+    }
+  | { ok: false; error: string } {
+  const cleaned = (rawJson || '').trim();
+  if (!cleaned) return { ok: false, error: 'JSON input is empty.' };
+  if (cleaned.length > 50_000) return { ok: false, error: 'JSON input exceeds 50,000 characters.' };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Invalid JSON.' };
+  }
+  const measureDepth = (val: unknown, depth = 0): number => {
+    if (depth >= 12 || val === null || typeof val !== 'object') return depth;
+    const values = Array.isArray(val) ? val.slice(0, 50) : Object.values(val as Record<string, unknown>).slice(0, 50);
+    if (values.length === 0) return depth + 1;
+    return Math.max(...values.map((v) => measureDepth(v, depth + 1)));
+  };
+  const isArr = Array.isArray(parsed);
+  const isObj = parsed !== null && typeof parsed === 'object' && !isArr;
+  const keys = isObj ? Object.keys(parsed as Record<string, unknown>).slice(0, 25) : [];
+  return {
+    ok: true,
+    root_type: isArr ? 'array' : parsed === null ? 'null' : typeof parsed,
+    key_count: isObj ? Object.keys(parsed as Record<string, unknown>).length : null,
+    item_count: isArr ? (parsed as unknown[]).length : null,
+    max_depth: measureDepth(parsed),
+    keys,
+    preview: JSON.stringify(parsed, null, 2).slice(0, 1200),
+  };
 }
 
 export function validateReviewDecision(params: {

@@ -57,7 +57,8 @@ export const api = {
   createRun: (
     payload: {
       task: string;
-      provider: 'gemini' | 'openai';
+      provider: 'gemini' | 'openai' | 'groq' | 'openrouter';
+      model?: string;
       memory_enabled: boolean;
       memory_scope: string;
       simulate_tool_failure: boolean;
