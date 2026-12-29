@@ -8,17 +8,20 @@ from typing import Any
 
 # Patterns for secrets that must NEVER be logged, returned, or stored in memory.
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_\-]{16,}\b"),
+    re.compile(r"\bsk-(?:or-v1-|proj-|ant-)?[A-Za-z0-9_\-]{16,}\b"),
+    re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bAIza[0-9A-Za-z_\-]{20,}\b"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]+@"),
     re.compile(r"(?i)\b(?:api[_\-\s]?key|secret|password|bearer|authorization|access[_\-\s]?token)\s*[:=]\s*['\"]?([A-Za-z0-9._\-+/=]{8,})['\"]?"),
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
 )
 
 # Phrases that suggest hidden chain-of-thought content that must not enter long-term memory.
 _COT_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"(?is)<think(?:ing)?>.*?</think(?:ing)?>"),
+    re.compile(r"(?is)<think(?:ing)?>.*?(?:</think(?:ing)?>|$)"),
     re.compile(r"(?i)\b(?:internal reasoning|hidden chain[- ]of[- ]thought|scratchpad trace)\s*:"),
 )
 
@@ -78,10 +81,12 @@ def contains_hidden_reasoning(text: str) -> bool:
 
 
 def strip_hidden_reasoning(text: str) -> str:
-    """Remove <thinking>...</thinking> tags so hidden CoT is never persisted or returned."""
+    """Remove <thinking>...</thinking> (including unclosed trailing tags) so hidden CoT is never persisted or returned."""
     if not text:
         return text
-    return re.sub(r"(?is)<think(?:ing)?>.*?</think(?:ing)?>", "", text).strip()
+    cleaned = re.sub(r"(?is)<think(?:ing)?>.*?</think(?:ing)?>", "", text)
+    cleaned = re.sub(r"(?is)<think(?:ing)?>.*$", "", cleaned)
+    return cleaned.strip()
 
 
 def detect_prompt_injection_signals(text: str) -> list[str]:

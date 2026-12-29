@@ -1666,7 +1666,7 @@ function getProviderStatus() {
 
 export function createApiApp() {
   const app = express();
-  const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? '1');
+  const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? '0');
   if (Number.isInteger(trustProxyHops) && trustProxyHops >= 0 && trustProxyHops <= 5) {
     app.set('trust proxy', trustProxyHops);
   }
@@ -1676,6 +1676,7 @@ export function createApiApp() {
   app.use((req: Request, res: Response, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     if (req.path.startsWith('/api/')) {
       res.setHeader('Cache-Control', 'private, no-store');
@@ -1684,7 +1685,7 @@ export function createApiApp() {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
       );
     }
     next();
@@ -1994,6 +1995,12 @@ export function createApiApp() {
       } catch (err) {
         return res.status(409).json({ code: 'invalid_transition', message: err instanceof Error ? err.message : 'Invalid transition.' });
       }
+      if (run.retry_count >= run.budgets.max_step_retries) {
+        return res.status(409).json({
+          code: 'retry_budget_exhausted',
+          message: `Maximum retry limit (${run.budgets.max_step_retries}) has been reached for this run.`,
+        });
+      }
       if (USE_CLOUDSQL && dbUserId !== null) {
         await syncUserRunContextToMemory(dbUserId, uid);
       }
@@ -2053,6 +2060,13 @@ export function createApiApp() {
 
       const idemKey = String(req.header('Idempotency-Key') || '').trim().slice(0, 128) || null;
       if (idemKey && item.decision_idempotency_key === idemKey) {
+        const requestedAction = String(req.body?.action ?? '').trim().toLowerCase();
+        if (item.decision && requestedAction && requestedAction !== item.decision) {
+          return res.status(409).json({
+            code: 'idempotency_conflict',
+            message: 'Idempotency-Key was already used with a different review action.',
+          });
+        }
         return res.json(item);
       }
 

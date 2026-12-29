@@ -116,7 +116,16 @@ def create_run(
             detail={"code": "provider_not_configured", "provider": provider, "message": reason},
         )
 
-    model = body.model or str(status_map[provider]["default_model"])
+    model = (body.model or str(status_map[provider]["default_model"])).strip()
+    if not settings.is_model_allowed(provider, model):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "invalid_model",
+                "message": f"Model '{model}' is not allowlisted for provider '{provider}'.",
+                "allowed_models": settings.allowed_models_for(provider),
+            },
+        )
     run_id = str(uuid.uuid4())
     run = Run(
         id=run_id,
@@ -307,6 +316,16 @@ def retry_run(
         assert_transition(run.status, "queued")
     except InvalidTransitionError as exc:
         raise HTTPException(status_code=409, detail={"code": "invalid_transition", "message": str(exc)}) from exc
+
+    max_retries = int((run.budgets or {}).get("max_step_retries", 2))
+    if run.retry_count >= max_retries:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "retry_budget_exhausted",
+                "message": f"Maximum retry limit ({max_retries}) has been reached for this run.",
+            },
+        )
 
     run.status = "queued"
     run.error_code = None

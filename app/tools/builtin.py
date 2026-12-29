@@ -26,6 +26,8 @@ _UNARY_OPS: dict[type[ast.unaryop], Callable[[float], float]] = {
 
 _MAX_EXPONENT = 100
 _MAX_EXPRESSION_LEN = 200
+_MAX_AST_NODES = 64
+_MAX_AST_DEPTH = 16
 
 
 @dataclass(frozen=True)
@@ -61,18 +63,32 @@ def safe_calculate(expression: str) -> ToolExecutionResult:
             error_code="invalid_syntax",
         )
 
-    def _eval(node: ast.AST) -> float:
+    if sum(1 for _ in ast.walk(tree)) > _MAX_AST_NODES:
+        return ToolExecutionResult(
+            ok=False,
+            output="",
+            data={},
+            error=f"Expression complexity exceeds safety limit ({_MAX_AST_NODES} nodes).",
+            error_code="expression_too_complex",
+        )
+
+    def _eval(node: ast.AST, depth: int = 0) -> float:
+        if depth > _MAX_AST_DEPTH:
+            raise ValueError(f"Expression nesting exceeds safety limit ({_MAX_AST_DEPTH}).")
         if isinstance(node, ast.Expression):
-            return _eval(node.body)
+            return _eval(node.body, depth + 1)
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
             return float(node.value)
         if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
-            return _UNARY_OPS[type(node.op)](_eval(node.operand))
+            return _UNARY_OPS[type(node.op)](_eval(node.operand, depth + 1))
         if isinstance(node, ast.BinOp) and type(node.op) in _BINARY_OPS:
-            left = _eval(node.left)
-            right = _eval(node.right)
-            if isinstance(node.op, ast.Pow) and abs(right) > _MAX_EXPONENT:
-                raise ValueError(f"Exponent magnitude exceeds safety limit ({_MAX_EXPONENT}).")
+            left = _eval(node.left, depth + 1)
+            right = _eval(node.right, depth + 1)
+            if isinstance(node.op, ast.Pow):
+                if abs(right) > _MAX_EXPONENT:
+                    raise ValueError(f"Exponent magnitude exceeds safety limit ({_MAX_EXPONENT}).")
+                if abs(left) > 1e6 and abs(right) > 10:
+                    raise ValueError("Exponentiation operands exceed safety limit.")
             if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
                 raise ZeroDivisionError("Division by zero.")
             return _BINARY_OPS[type(node.op)](left, right)

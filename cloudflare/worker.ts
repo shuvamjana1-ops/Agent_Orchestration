@@ -1,8 +1,10 @@
+import { handleBuiltInApi, type EdgeApiEnv } from './localApi.ts';
+
 export interface AssetsBinding {
   fetch(request: Request): Promise<Response>;
 }
 
-export interface Env {
+export interface Env extends EdgeApiEnv {
   ASSETS: AssetsBinding;
   /** Public HTTPS origin of the deployed Python FastAPI backend (e.g. https://api.your-domain.com). */
   API_BASE_URL?: string;
@@ -186,7 +188,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
-      return proxyApiRequest(request, env);
+      if ((env.API_BASE_URL ?? '').trim()) {
+        return proxyApiRequest(request, env);
+      }
+      return handleBuiltInApi(request, env);
     }
     return env.ASSETS.fetch(request);
   },

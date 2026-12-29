@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import threading
+import time
+
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -13,15 +16,25 @@ from app.tools.registry import TOOL_CATALOG
 
 router = APIRouter(prefix="/api", tags=["system"])
 
+_PROBE_CACHE_TTL_SECONDS = 5.0
+_probe_cache_lock = threading.Lock()
+_probe_cache: tuple[float, dict[str, dict[str, str]]] | None = None
+
 
 def _probe_dependencies(settings: Settings, db: Session) -> dict[str, dict[str, str]]:
+    global _probe_cache
+    now = time.monotonic()
+    with _probe_cache_lock:
+        if _probe_cache and (now - _probe_cache[0]) < _PROBE_CACHE_TTL_SECONDS:
+            return {k: dict(v) for k, v in _probe_cache[1].items()}
+
     deps: dict[str, dict[str, str]] = {}
 
     try:
         db.execute(text("SELECT 1"))
         deps["postgresql"] = {"status": "ok", "detail": "reachable"}
-    except Exception as exc:
-        deps["postgresql"] = {"status": "error", "detail": f"unreachable ({type(exc).__name__})"}
+    except Exception:
+        deps["postgresql"] = {"status": "error", "detail": "unreachable"}
 
     try:
         import redis
@@ -32,19 +45,21 @@ def _probe_dependencies(settings: Settings, db: Session) -> dict[str, dict[str, 
         finally:
             client.close()
         deps["redis"] = {"status": "ok", "detail": "reachable"}
-    except Exception as exc:
-        deps["redis"] = {"status": "error", "detail": f"unreachable ({type(exc).__name__})"}
+    except Exception:
+        deps["redis"] = {"status": "error", "detail": "unreachable"}
 
     if settings.chroma_use_http:
-        ok, detail = ChromaVectorStore(
+        ok, _detail = ChromaVectorStore(
             host=settings.chroma_host,
             port=settings.chroma_port,
             collection_name=settings.chroma_collection,
         ).healthcheck()
-        deps["chromadb"] = {"status": "ok" if ok else "error", "detail": detail}
+        deps["chromadb"] = {"status": "ok" if ok else "error", "detail": "reachable" if ok else "unreachable"}
     else:
-        deps["chromadb"] = {"status": "disabled", "detail": "CHROMA_USE_HTTP=false"}
+        deps["chromadb"] = {"status": "disabled", "detail": "disabled"}
 
+    with _probe_cache_lock:
+        _probe_cache = (now, {k: dict(v) for k, v in deps.items()})
     return deps
 
 

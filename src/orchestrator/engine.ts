@@ -58,13 +58,15 @@ const SECRET_PATTERNS = [
   /\bgsk_[A-Za-z0-9]{20,}\b/g,
   /\bAIza[0-9A-Za-z_\-]{20,}\b/g,
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9\-]{10,}\b/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
+  /\b[a-z][a-z0-9+.\-]*:\/\/[^/\s:@]+:[^/\s@]+@/gi,
   /(api[_\-\s]?key|secret|password|bearer|authorization|access[_\-\s]?token)\s*[:=]\s*['"]?[A-Za-z0-9._\-+/=]{8,}['"]?/gi,
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g,
 ];
 
 const COT_PATTERNS = [
-  /<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/i,
+  /<think(?:ing)?>[\s\S]*?(?:<\/think(?:ing)?>|$)/i,
   /\b(?:internal reasoning|hidden chain[- ]of[- ]thought|scratchpad trace)\s*:/i,
 ];
 
@@ -106,7 +108,10 @@ export function containsHiddenReasoning(text: string): boolean {
 
 export function stripHiddenReasoning(text: string): string {
   if (!text) return text;
-  return text.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
+  return text
+    .replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '')
+    .replace(/<think(?:ing)?>[\s\S]*$/gi, '')
+    .trim();
 }
 
 export function detectInjectionSignals(text: string): string[] {

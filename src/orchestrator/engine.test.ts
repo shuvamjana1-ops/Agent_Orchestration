@@ -14,6 +14,7 @@ import {
   isQuotaOrRateLimitError,
   redactSecrets,
   safeEvaluateArithmetic,
+  stripHiddenReasoning,
   stripHtmlToText,
   validateReviewDecision,
   validateSafeHttpsUrl,
@@ -233,3 +234,18 @@ test('quota detection, Groq key redaction, and planner triggers for new tools', 
   const urlPlan = buildDeterministicPlan('Fetch https://example.com/status.txt');
   assert.ok(urlPlan.steps.some((s) => s.tool_name === 'url_fetch'));
 });
+
+test('security helpers redact Slack tokens, URL credentials, and unclosed <think> blocks', () => {
+  const fakeSlack = 'xoxb-' + '1234567890-abcdef1234';
+  assert.equal(containsSecret(fakeSlack), true);
+  assert.equal(redactSecrets(`token ${fakeSlack}`).includes(fakeSlack), false);
+
+  const fakeUrlCreds = 'postgres://admin:' + 's3cr3tpass@db.example.com/app';
+  assert.equal(containsSecret(fakeUrlCreds), true);
+  assert.equal(redactSecrets(fakeUrlCreds).includes('s3cr3tpass'), false);
+
+  assert.equal(containsHiddenReasoning('<think>unfinished internal reasoning'), true);
+  assert.equal(stripHiddenReasoning('Visible answer <think>secret trail'), 'Visible answer');
+  assert.equal(stripHiddenReasoning('<thinking>hidden</thinking>Final output'), 'Final output');
+});
+

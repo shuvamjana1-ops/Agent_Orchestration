@@ -291,9 +291,9 @@ def execute_run_task(self, run_id: str) -> dict[str, Any]:
         # Never retry missing credentials or policy denials as transient errors.
         _fail_run(run_id, "provider_config_error", str(exc))
         return {"status": "failed", "run_id": run_id, "error_code": "provider_config_error"}
-    except Exception as exc:
+    except Exception:
         logger.exception("Run execution failed", extra={"run_id": run_id})
-        _fail_run(run_id, "worker_exception", f"{type(exc).__name__}: {exc}")
+        _fail_run(run_id, "worker_exception", "An unexpected error occurred while running this task. Check server logs for details.")
         return {"status": "failed", "run_id": run_id, "error_code": "worker_exception"}
 
 
@@ -309,7 +309,7 @@ def resume_run_task(self, run_id: str, resume_payload: dict[str, Any]) -> dict[s
     except ProviderConfigError as exc:
         _fail_run(run_id, "provider_config_error", str(exc))
         return {"status": "failed", "run_id": run_id, "error_code": "provider_config_error"}
-    except Exception as exc:
+    except Exception:
         logger.exception("Run resume failed", extra={"run_id": run_id})
-        _fail_run(run_id, "resume_exception", f"{type(exc).__name__}: {exc}")
+        _fail_run(run_id, "resume_exception", "An unexpected error occurred while resuming this task. Check server logs for details.")
         return {"status": "failed", "run_id": run_id, "error_code": "resume_exception"}

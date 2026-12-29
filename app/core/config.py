@@ -61,8 +61,10 @@ class Settings(BaseSettings):
     default_model: str = "gemini-helium"
     gemini_api_key: str = ""
     gemini_default_model: str = "gemini-helium"
+    gemini_allowed_models: str = "gemini-helium,gemini-2.5-flash,gemini-2.5-pro,gemini-2.0-flash"
     openai_api_key: str = ""
     openai_default_model: str = "gpt-4o-mini"
+    openai_allowed_models: str = "gpt-4o-mini,gpt-4o,gpt-4.1-mini,gpt-4.1"
 
     # Orchestration Budgets & Limits
     max_plan_steps: int = Field(default=4, ge=1, le=10)
@@ -131,6 +133,13 @@ class Settings(BaseSettings):
         ):
             if "change-me-local-only" in dsn:
                 errors.append(f"{label} still uses the local placeholder password.")
+        for label, dsn in (
+            ("REDIS_URL", self.redis_url),
+            ("CELERY_BROKER_URL", self.celery_broker_url),
+            ("CELERY_RESULT_BACKEND", self.celery_result_backend),
+        ):
+            if "change-me-local-redis" in dsn:
+                errors.append(f"{label} still uses the local placeholder password.")
 
         if self.auth_mode == "local_single_user" and not self.allow_unauthenticated_demo:
             errors.append(
@@ -142,6 +151,28 @@ class Settings(BaseSettings):
 
         if errors:
             raise ValueError("Unsafe production configuration: " + " | ".join(errors))
+
+    def allowed_models_for(self, provider: str) -> list[str]:
+        """Return explicit allowlisted model names for a provider."""
+        if provider == "gemini":
+            raw = self.gemini_allowed_models
+            default_model = self.gemini_default_model
+        elif provider == "openai":
+            raw = self.openai_allowed_models
+            default_model = self.openai_default_model
+        else:
+            return []
+        models = [m.strip() for m in raw.split(",") if m.strip()]
+        if default_model.strip() and default_model.strip() not in models:
+            models.insert(0, default_model.strip())
+        return models
+
+    def is_model_allowed(self, provider: str, model: str) -> bool:
+        """Return True only when the requested model is in the provider allowlist."""
+        candidate = (model or "").strip()
+        if not candidate:
+            return False
+        return candidate in self.allowed_models_for(provider)
 
     def provider_status(self) -> dict[str, dict[str, object]]:
         """Expose provider availability without ever exposing secret values."""
@@ -160,11 +191,13 @@ class Settings(BaseSettings):
             "gemini": {
                 "configured": gemini_ok,
                 "default_model": self.gemini_default_model,
+                "models": self.allowed_models_for("gemini"),
                 "reason": None if gemini_ok else "GEMINI_API_KEY is not set in environment.",
             },
             "openai": {
                 "configured": openai_ok,
                 "default_model": self.openai_default_model,
+                "models": self.allowed_models_for("openai"),
                 "reason": None if openai_ok else "OPENAI_API_KEY is not set in environment.",
             },
         }

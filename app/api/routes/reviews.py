@@ -84,8 +84,16 @@ def submit_review_decision(
     if not item:
         raise HTTPException(status_code=404, detail={"code": "review_not_found", "message": "Review item not found."})
 
-    # Safe replay when the exact same Idempotency-Key was already processed.
+    # Safe replay when the exact same Idempotency-Key matches the recorded decision.
     if idempotency_key and item.decision_idempotency_key == idempotency_key.strip()[:128]:
+        if item.decision and item.decision != body.action:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "idempotency_conflict",
+                    "message": "Idempotency-Key was already used with a different review action.",
+                },
+            )
         return _to_response(item)
 
     run = db.execute(

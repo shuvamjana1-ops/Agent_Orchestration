@@ -63,8 +63,9 @@ class PostgresMemoryRepository:
         if scope:
             conditions.append(MemoryItem.scope == scope)
         if query and query.strip():
-            # Parameterized ILIKE search via SQLAlchemy.
-            conditions.append(MemoryItem.content.ilike(f"%{query.strip()}%"))
+            # Escape LIKE wildcards so literal '%' and '_' are matched safely.
+            escaped = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            conditions.append(MemoryItem.content.ilike(f"%{escaped}%", escape="\\"))
         stmt = (
             select(MemoryItem)
             .where(and_(*conditions))

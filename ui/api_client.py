@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from typing import Any
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -20,6 +21,12 @@ class OrchestratorApiClient:
         self.base_url = (base_url or os.getenv("STREAMLIT_API_BASE_URL", "http://localhost:8000")).rstrip("/")
         self.token = (token if token is not None else os.getenv("STREAMLIT_API_TOKEN", "")).strip()
         self.timeout = timeout
+        parsed = urlparse(self.base_url)
+        host = (parsed.hostname or "").lower()
+        if self.token and parsed.scheme.lower() == "http" and host not in ("localhost", "127.0.0.1", "::1", "api"):
+            raise ValueError(
+                "Refusing to send bearer token over plain http:// to a non-local host. Use https:// for STREAMLIT_API_BASE_URL."
+            )
 
     def _headers(self, idempotency_key: str | None = None) -> dict[str, str]:
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
@@ -81,16 +88,16 @@ class OrchestratorApiClient:
         return self._request("GET", "/api/runs", params={"status": status_filter})
 
     def get_run(self, run_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/api/runs/{run_id}")
+        return self._request("GET", f"/api/runs/{quote(run_id, safe='')}")
 
     def list_run_events(self, run_id: str) -> list[dict[str, Any]]:
-        return self._request("GET", f"/api/runs/{run_id}/events")
+        return self._request("GET", f"/api/runs/{quote(run_id, safe='')}/events")
 
     def cancel_run(self, run_id: str) -> dict[str, Any]:
-        return self._request("POST", f"/api/runs/{run_id}/cancel")
+        return self._request("POST", f"/api/runs/{quote(run_id, safe='')}/cancel")
 
     def retry_run(self, run_id: str) -> dict[str, Any]:
-        return self._request("POST", f"/api/runs/{run_id}/retry")
+        return self._request("POST", f"/api/runs/{quote(run_id, safe='')}/retry")
 
     def list_reviews(self, state: str = "pending") -> list[dict[str, Any]]:
         return self._request("GET", "/api/reviews", params={"state": state})
@@ -103,7 +110,7 @@ class OrchestratorApiClient:
     ) -> dict[str, Any]:
         return self._request(
             "POST",
-            f"/api/reviews/{review_id}/decision",
+            f"/api/reviews/{quote(review_id, safe='')}/decision",
             json_body=payload,
             idempotency_key=idempotency_key,
         )
@@ -118,7 +125,7 @@ class OrchestratorApiClient:
         return self._request("POST", "/api/memory", json_body=payload)
 
     def delete_memory(self, memory_id: str) -> dict[str, Any]:
-        return self._request("DELETE", f"/api/memory/{memory_id}")
+        return self._request("DELETE", f"/api/memory/{quote(memory_id, safe='')}")
 
     def clear_memory_scope(self, scope: str) -> dict[str, Any]:
         return self._request("DELETE", "/api/memory", params={"scope": scope})

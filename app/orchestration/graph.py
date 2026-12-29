@@ -469,7 +469,7 @@ def build_orchestration_graph(
             return {
                 "status": "running",
                 "needs_review": False,
-                "retry_count": 0,
+                "retry_count": int(state.get("retry_count") or 0) + 1,
                 "resume_skip_tool_failure": True,
                 "edited_instructions": edited or state.get("edited_instructions"),
             }
