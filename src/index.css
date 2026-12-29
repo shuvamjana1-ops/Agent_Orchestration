@@ -506,6 +506,39 @@
   }
 }
 
+/* ── Dark/Light Circular Reveal & Fade Fallback ─────────────────────────── */
+html.theme-view-transition::view-transition-old(root),
+html.theme-view-transition::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-view-transition::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.theme-view-transition::view-transition-new(root) {
+  z-index: 2;
+}
+
+html.theme-view-transition *,
+html.theme-view-transition *::before,
+html.theme-view-transition *::after {
+  transition: none !important;
+}
+
+html.theme-fade-fallback,
+html.theme-fade-fallback body,
+html.theme-fade-fallback .apple-surface,
+html.theme-fade-fallback .cc-liquid-surface,
+html.theme-fade-fallback .cc-liquid-canvas {
+  transition:
+    background-color 240ms ease,
+    color 240ms ease,
+    border-color 240ms ease,
+    box-shadow 240ms ease !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -56,15 +56,17 @@ function ThemeToggleButton({
   compact,
 }: {
   theme: ThemeMode;
-  onToggle: () => void;
+  onToggle: (event: React.MouseEvent<HTMLButtonElement>) => void;
   compact?: boolean;
 }) {
+  const shouldReduceMotion = useReducedMotion();
   const isDark = theme === 'dark';
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-pressed={!isDark}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={
         compact
@@ -72,11 +74,28 @@ function ThemeToggleButton({
           : 'flex min-h-[44px] w-full items-center gap-3 rounded-full px-3 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
       }
     >
-      {isDark ? (
-        <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
-      ) : (
-        <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      )}
+      <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={theme}
+            initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.65, rotate: -45 }}
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.65, rotate: 45 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="flex items-center justify-center"
+          >
+            {isDark ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
+          </motion.span>
+        </AnimatePresence>
+      </span>
       {!compact && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
     </button>
   );
@@ -99,7 +118,7 @@ function SidebarContent({
   user: User;
   onSignOut: () => void;
   theme: ThemeMode;
-  onToggleTheme: () => void;
+  onToggleTheme: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const { open } = useSidebar();
 
@@ -202,19 +221,15 @@ function SidebarContent({
             <button
               type="button"
               onClick={onToggleTheme}
+              aria-pressed={theme === 'light'}
               className="apple-secondary-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
             >
               {theme === 'dark' ? (
-                <>
-                  <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Switch to light mode</span>
-                </>
+                <Sun className="h-4 w-4 shrink-0 transition-transform duration-200" aria-hidden="true" />
               ) : (
-                <>
-                  <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Switch to dark mode</span>
-                </>
+                <Moon className="h-4 w-4 shrink-0 transition-transform duration-200" aria-hidden="true" />
               )}
+              <span>{theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}</span>
             </button>
             <button
               type="button"
@@ -318,7 +333,7 @@ function MobileBottomNav({
 }
 
 export default function App() {
-  const { theme, toggleTheme } = useThemeMode();
+  const { theme, toggleTheme, announcement } = useThemeMode();
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -439,6 +454,7 @@ export default function App() {
         offline={offline}
         theme={theme}
         onToggleTheme={toggleTheme}
+        themeAnnouncement={announcement}
       />
     );
   }
@@ -454,6 +470,9 @@ export default function App() {
       >
         Skip to main content
       </a>
+      <span role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
 
       <Sidebar open={sidebarOpen} setOpen={setSidebarOpen}>
         <SidebarContent

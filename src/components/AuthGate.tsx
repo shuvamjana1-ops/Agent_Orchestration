@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { AlertTriangle, Lock, Moon, Sun, WifiOff } from 'lucide-react';
@@ -55,14 +56,17 @@ export function AuthGate({
   offline,
   theme,
   onToggleTheme,
+  themeAnnouncement,
 }: {
   sessionExpired?: boolean;
   offline?: boolean;
   theme?: ThemeMode;
-  onToggleTheme?: () => void;
+  onToggleTheme?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
+  themeAnnouncement?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; recovery: string } | null>(null);
+  const shouldReduceMotion = useReducedMotion();
 
   const handleSignIn = async () => {
     setError(null);
@@ -81,25 +85,41 @@ export function AuthGate({
       data-astryx-theme="neutral"
       className="apple-screen cc-liquid-canvas flex min-h-screen flex-col items-center justify-center gap-6 pb-[max(var(--space-lg),var(--safe-bottom))] pl-[max(var(--mobile-gutter),var(--safe-left))] pr-[max(var(--mobile-gutter),var(--safe-right))] pt-[max(var(--space-lg),var(--safe-top))] text-[var(--cc-text)] md:px-4 md:py-10"
     >
+      <span role="status" aria-live="polite" className="sr-only">
+        {themeAnnouncement ?? ''}
+      </span>
       {onToggleTheme && (
         <div className="flex w-full max-w-md justify-end md:fixed md:right-4 md:top-4 md:w-auto">
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={theme === 'light'}
             className="apple-secondary-btn inline-flex min-h-[48px] items-center gap-2 rounded-full px-4 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:text-[13px]"
           >
-            {theme === 'dark' ? (
-              <>
-                <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Light</span>
-              </>
-            ) : (
-              <>
-                <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Dark</span>
-              </>
-            )}
+            <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={theme ?? 'dark'}
+                  initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.65, rotate: -45 }}
+                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.65, rotate: 45 }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="flex items-center justify-center"
+                >
+                  {theme === 'dark' ? (
+                    <Sun className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
         </div>
       )}
