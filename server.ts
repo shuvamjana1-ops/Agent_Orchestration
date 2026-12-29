@@ -2342,6 +2342,9 @@ async function startServer() {
   const app = createApiApp();
 
   if (process.env.NODE_ENV === 'production') {
+    app.all('/api/*', (_req, res) => {
+      res.status(404).json({ code: 'not_found', message: 'API route not found.' });
+    });
     const distDir = path.resolve('dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
