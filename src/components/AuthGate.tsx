@@ -5,8 +5,9 @@ import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
-import { Lock, LogIn, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Lock, LogIn, Moon, ShieldCheck, Sun, WifiOff } from 'lucide-react';
 import { signInWithGoogle } from '../lib/firebase';
+import type { ThemeMode } from '../lib/theme';
 import { BrandLogo } from './BrandLogo';
 
 function getAuthErrorMessage(error: unknown): { title: string; recovery: string } {
@@ -42,17 +43,17 @@ export function AuthLoadingScreen() {
   return (
     <div
       data-astryx-theme="neutral"
-      className="flex min-h-screen items-center justify-center bg-[#2B1D00] px-4 text-[#FFF3C2]"
+      className="cc-liquid-canvas flex min-h-screen items-center justify-center px-4 text-[var(--cc-text)]"
     >
       <Card
         padding={8}
-        className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-[#7A5200] bg-[#4A3200] text-center"
+        className="cc-liquid-surface flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] text-center"
       >
         <BrandLogo size={44} />
         <Spinner size="md" />
         <div className="space-y-1">
-          <p className="text-sm font-medium text-[#FFF3C2]">Checking your session…</p>
-          <p className="text-xs text-[#F5D76A]/85">
+          <p className="text-sm font-medium text-[var(--cc-text)]">Checking your session…</p>
+          <p className="text-xs text-[var(--cc-text-secondary)]">
             Verifying your account before opening your workspace.
           </p>
         </div>
@@ -64,9 +65,13 @@ export function AuthLoadingScreen() {
 export function AuthGate({
   sessionExpired,
   offline,
+  theme,
+  onToggleTheme,
 }: {
   sessionExpired?: boolean;
   offline?: boolean;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; recovery: string } | null>(null);
@@ -86,25 +91,45 @@ export function AuthGate({
   return (
     <div
       data-astryx-theme="neutral"
-      className="flex min-h-screen items-center justify-center bg-[#2B1D00] px-4 py-10 text-[#FFF3C2]"
+      className="cc-liquid-canvas flex min-h-screen items-center justify-center px-4 py-10 text-[var(--cc-text)]"
     >
+      {onToggleTheme && (
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="fixed right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-3 py-1.5 text-xs font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:text-[var(--cc-accent)]"
+        >
+          {theme === 'dark' ? (
+            <>
+              <Sun className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
+              <span>Light</span>
+            </>
+          ) : (
+            <>
+              <Moon className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
+              <span>Dark</span>
+            </>
+          )}
+        </button>
+      )}
       <Card
         padding={8}
-        className="w-full max-w-md space-y-6 rounded-2xl border border-[#7A5200] bg-[#4A3200] shadow-xl"
+        className="cc-liquid-surface w-full max-w-md space-y-6 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]"
       >
         <div className="flex items-center gap-3">
           <BrandLogo size={44} />
           <div className="min-w-0">
-            <Heading level={1} className="text-xl font-semibold tracking-tight text-[#FFF3C2]">
+            <Heading level={1} className="text-xl font-semibold tracking-tight text-[var(--cc-text)]">
               Agent Orchestration
             </Heading>
-            <Text color="secondary" className="block text-xs text-[#F5D76A]">
+            <Text color="secondary" className="block text-xs text-[var(--cc-text-secondary)]">
               Supervised multi-agent workspace
             </Text>
           </div>
         </div>
 
-        <p className="text-sm leading-relaxed text-[#FFF3C2]/90">
+        <p className="text-sm leading-relaxed text-[var(--cc-text-muted)]">
           Sign in with Google to open your private runs, human review inbox, and scoped long-term memory. All records are saved securely to your account.
         </p>
 
@@ -112,6 +137,7 @@ export function AuthGate({
           <Banner
             status="warning"
             container="section"
+            icon={<WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />}
             title="You are offline"
             description="Reconnect to the internet before signing in."
           />
@@ -121,6 +147,7 @@ export function AuthGate({
           <Banner
             status="warning"
             container="section"
+            icon={<AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />}
             title="Your session expired"
             description="Sign in again with Google to pick up where you left off."
           />
@@ -130,8 +157,15 @@ export function AuthGate({
           <Banner
             status="error"
             container="section"
+            icon={
+              <AlertTriangle
+                className="h-4 w-4 shrink-0 text-[var(--cc-error-icon)]"
+                aria-hidden="true"
+              />
+            }
             title={error.title}
             description={error.recovery}
+            className="border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]"
           />
         )}
 
@@ -146,13 +180,13 @@ export function AuthGate({
           className="w-full justify-center"
         />
 
-        <div className="grid gap-2 border-t border-[#7A5200]/80 pt-4 text-xs text-[#F5D76A]/90">
+        <div className="grid gap-2 border-t border-[var(--cc-border-subtle)] pt-4 text-xs text-[var(--cc-text-secondary)]">
           <div className="flex items-center gap-2">
-            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
             <span>Every API request verifies your account on the server.</span>
           </div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
             <span>Provider API keys stay strictly on the server environment.</span>
           </div>
         </div>

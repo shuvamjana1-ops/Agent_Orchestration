@@ -5,6 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import dns from 'dns/promises';
+import https from 'node:https';
 import {
   assertTransition,
   buildDeterministicPlan,
@@ -412,10 +413,10 @@ async function resolveAuthOwner(req: AuthRequest): Promise<{ uid: string; email:
     if (!hasData) {
       const seed = makeSeedState(uid, shortUidHash(uid));
       for (const d of seed.documents) {
-        await dbInsertDocument(dbUser.id, d);
+        await dbInsertDocument(dbUser.id, d, { ignoreConflict: true });
       }
       for (const m of seed.memory) {
-        await dbInsertMemory(dbUser.id, m);
+        await dbInsertMemory(dbUser.id, m, { ignoreConflict: true });
       }
       for (const r of seed.runs) {
         await dbUpsertRun(dbUser.id, r);
@@ -500,6 +501,143 @@ function retrieveScopedMemory(ownerId: string, scope: string, query: string, ena
   return (scored.length > 0 ? scored.map((s) => s.m) : active).slice(0, 5);
 }
 
+async function pinnedHttpsGet(
+  targetUrl: URL,
+  pinnedAddress: string,
+  pinnedFamily: number,
+  timeoutMs: number,
+  maxBytes: number,
+): Promise<{
+  status: number;
+  location: string | null;
+  contentType: string;
+  bodyText: string;
+  bytes: number;
+}> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finishResolve = (val: {
+      status: number;
+      location: string | null;
+      contentType: string;
+      bodyText: string;
+      bytes: number;
+    }) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const finishReject = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    const req = https.request(
+      {
+        protocol: 'https:',
+        hostname: targetUrl.hostname,
+        port: targetUrl.port ? Number(targetUrl.port) : 443,
+        path: `${targetUrl.pathname}${targetUrl.search}`,
+        method: 'GET',
+        servername: targetUrl.hostname,
+        headers: {
+          Host: targetUrl.host,
+          Accept: 'text/plain, text/html, application/json, application/xml, text/csv;q=0.9',
+          'User-Agent': 'AgentOrchestrationSystem/1.0 (+read-only)',
+        },
+        lookup: (_host, opts, cb) => {
+          if (typeof opts === 'object' && opts && opts.all) {
+            cb(null, [{ address: pinnedAddress, family: pinnedFamily }]);
+          } else {
+            cb(null, pinnedAddress, pinnedFamily);
+          }
+        },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const rawLoc = res.headers.location;
+        const location = Array.isArray(rawLoc) ? rawLoc[0] ?? null : rawLoc ?? null;
+        const rawCt = res.headers['content-type'];
+        const contentType = (Array.isArray(rawCt) ? rawCt[0] : rawCt ?? '').toLowerCase();
+
+        if ([301, 302, 303, 307, 308].includes(status) || status < 200 || status >= 300) {
+          res.resume();
+          finishResolve({ status, location, contentType, bodyText: '', bytes: 0 });
+          return;
+        }
+
+        const isAllowedType =
+          contentType.startsWith('text/') ||
+          contentType.includes('application/json') ||
+          contentType.includes('application/xml') ||
+          contentType.includes('application/csv') ||
+          contentType === '';
+        if (!isAllowedType) {
+          res.destroy();
+          finishResolve({ status, location: null, contentType, bodyText: '', bytes: 0 });
+          return;
+        }
+
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+        res.on('data', (chunk: Buffer) => {
+          if (totalBytes >= maxBytes) return;
+          const remaining = maxBytes - totalBytes;
+          const slice = chunk.byteLength > remaining ? chunk.subarray(0, remaining) : chunk;
+          chunks.push(slice);
+          totalBytes += slice.byteLength;
+          if (totalBytes >= maxBytes) {
+            res.destroy();
+            finishResolve({
+              status,
+              location: null,
+              contentType,
+              bodyText: Buffer.concat(chunks).toString('utf-8'),
+              bytes: totalBytes,
+            });
+          }
+        });
+        res.on('end', () => {
+          finishResolve({
+            status,
+            location: null,
+            contentType,
+            bodyText: Buffer.concat(chunks).toString('utf-8'),
+            bytes: totalBytes,
+          });
+        });
+        res.on('error', (err) => {
+          if (totalBytes > 0) {
+            finishResolve({
+              status,
+              location: null,
+              contentType,
+              bodyText: Buffer.concat(chunks).toString('utf-8'),
+              bytes: totalBytes,
+            });
+          } else {
+            finishReject(err);
+          }
+        });
+      },
+    );
+
+    const timer = setTimeout(() => {
+      const timeoutErr = new Error('timeout');
+      timeoutErr.name = 'TimeoutError';
+      req.destroy(timeoutErr);
+    }, timeoutMs);
+
+    req.on('close', () => clearTimeout(timer));
+    req.on('error', (err) => {
+      clearTimeout(timer);
+      finishReject(err);
+    });
+    req.end();
+  });
+}
+
 async function safeFetchHttpsText(rawUrl: string): Promise<
   | { ok: true; finalUrl: string; contentType: string; text: string; bytes: number }
   | { ok: false; error_code: string; error: string }
@@ -514,6 +652,7 @@ async function safeFetchHttpsText(rawUrl: string): Promise<
       return { ok: false, error_code: 'url_blocked', error: check.error };
     }
     const hostname = check.url.hostname;
+    let pinned: { address: string; family: number };
     try {
       const resolved = await dns.lookup(hostname, { all: true, verbatim: true });
       if (!resolved.length || resolved.some((entry) => isPrivateOrLoopbackIp(entry.address))) {
@@ -523,25 +662,15 @@ async function safeFetchHttpsText(rawUrl: string): Promise<
           error: `Host '${hostname}' resolved to a non-public IP address and was blocked.`,
         };
       }
+      pinned = { address: resolved[0].address, family: resolved[0].family };
     } catch {
       return { ok: false, error_code: 'dns_error', error: `Could not resolve host '${hostname}'.` };
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    let resp: globalThis.Response;
+    let resp: Awaited<ReturnType<typeof pinnedHttpsGet>>;
     try {
-      resp = await fetch(check.url.toString(), {
-        method: 'GET',
-        redirect: 'manual',
-        signal: controller.signal,
-        headers: {
-          Accept: 'text/plain, text/html, application/json, application/xml, text/csv;q=0.9',
-          'User-Agent': 'AgentOrchestrationSystem/1.0 (+read-only)',
-        },
-      });
+      resp = await pinnedHttpsGet(check.url, pinned.address, pinned.family, 5000, MAX_BYTES);
     } catch (err) {
-      clearTimeout(timer);
       const isTimeout = err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
       return {
         ok: false,
@@ -550,56 +679,33 @@ async function safeFetchHttpsText(rawUrl: string): Promise<
       };
     }
 
-    try {
-      if ([301, 302, 303, 307, 308].includes(resp.status)) {
-        const location = resp.headers.get('location');
-        if (!location || hop === MAX_REDIRECTS) {
-          return { ok: false, error_code: 'redirect_blocked', error: 'Too many redirects or missing redirect target.' };
-        }
-        current = new URL(location, check.url).toString();
-        continue;
+    if ([301, 302, 303, 307, 308].includes(resp.status)) {
+      if (!resp.location || hop === MAX_REDIRECTS) {
+        return { ok: false, error_code: 'redirect_blocked', error: 'Too many redirects or missing redirect target.' };
       }
-      if (!resp.ok) {
-        return { ok: false, error_code: 'http_error', error: `Remote server returned HTTP ${resp.status}.` };
+      try {
+        current = new URL(resp.location, check.url).toString();
+      } catch {
+        return { ok: false, error_code: 'redirect_blocked', error: 'Invalid redirect target URL.' };
       }
-      const contentType = (resp.headers.get('content-type') ?? '').toLowerCase();
-      const isAllowedType =
-        contentType.startsWith('text/') ||
-        contentType.includes('application/json') ||
-        contentType.includes('application/xml') ||
-        contentType.includes('application/csv') ||
-        contentType === '';
-      if (!isAllowedType) {
-        return { ok: false, error_code: 'unsupported_content_type', error: `Unsupported content type '${contentType.slice(0, 60)}'.` };
-      }
-
-      const reader = resp.body?.getReader();
-      let rawText = '';
-      let totalBytes = 0;
-      if (reader) {
-        const decoder = new TextDecoder('utf-8');
-        while (totalBytes < MAX_BYTES) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          if (value) {
-            const slice = value.subarray(0, MAX_BYTES - totalBytes);
-            totalBytes += slice.byteLength;
-            rawText += decoder.decode(slice, { stream: true });
-          }
-        }
-        rawText += decoder.decode();
-        await reader.cancel().catch(() => {});
-      } else {
-        const buf = Buffer.from(await resp.arrayBuffer()).subarray(0, MAX_BYTES);
-        totalBytes = buf.byteLength;
-        rawText = buf.toString('utf-8');
-      }
-
-      const plain = contentType.includes('html') ? stripHtmlToText(rawText, 2000) : rawText.slice(0, 2000);
-      return { ok: true, finalUrl: check.url.toString(), contentType: contentType || 'text/plain', text: plain, bytes: totalBytes };
-    } finally {
-      clearTimeout(timer);
+      continue;
     }
+    if (resp.status < 200 || resp.status >= 300) {
+      return { ok: false, error_code: 'http_error', error: `Remote server returned HTTP ${resp.status}.` };
+    }
+    const contentType = resp.contentType;
+    const isAllowedType =
+      contentType.startsWith('text/') ||
+      contentType.includes('application/json') ||
+      contentType.includes('application/xml') ||
+      contentType.includes('application/csv') ||
+      contentType === '';
+    if (!isAllowedType) {
+      return { ok: false, error_code: 'unsupported_content_type', error: `Unsupported content type '${contentType.slice(0, 60)}'.` };
+    }
+
+    const plain = contentType.includes('html') ? stripHtmlToText(resp.bodyText, 2000) : resp.bodyText.slice(0, 2000);
+    return { ok: true, finalUrl: check.url.toString(), contentType: contentType || 'text/plain', text: plain, bytes: resp.bytes };
   }
   return { ok: false, error_code: 'redirect_blocked', error: 'Exceeded maximum redirect limit.' };
 }
@@ -1270,14 +1376,14 @@ async function executeRun(run: RunRecord, opts: { skipSimulatedFailure?: boolean
 
       if (inv.status === 'denied') {
         const review: ReviewItem = {
-          id: `rev-${crypto.randomUUID().slice(0, 8)}`,
+          id: `rev-${crypto.randomUUID()}`,
           run_id: run.id,
           owner_id: run.owner_id,
           pause_reason: `Policy denied tool '${inv.tool_name}': ${inv.output_summary}`,
           reason_code: inv.error_code ?? 'tool_denied',
           context_summary: run.task.slice(0, 300),
           proposed_action: 'Reject this run. Tool allowlist policy is non-overridable.',
-          evidence: { checkpoint_id: `ckpt-${crypto.randomUUID().slice(0, 8)}`, denied_tool: inv.tool_name, plan: run.plan },
+          evidence: { checkpoint_id: `ckpt-${crypto.randomUUID()}`, denied_tool: inv.tool_name, plan: run.plan },
           allowed_actions: ['reject'],
           non_overridable: true,
           state: 'pending',
@@ -1300,14 +1406,14 @@ async function executeRun(run: RunRecord, opts: { skipSimulatedFailure?: boolean
       if (inv.status === 'failed' || inv.status === 'timeout') {
         run.retry_count += 1;
         const review: ReviewItem = {
-          id: `rev-${crypto.randomUUID().slice(0, 8)}`,
+          id: `rev-${crypto.randomUUID()}`,
           run_id: run.id,
           owner_id: run.owner_id,
           pause_reason: `Tool '${inv.tool_name}' returned ${inv.status}: ${inv.output_summary}`,
           reason_code: inv.error_code ?? 'tool_failure',
           context_summary: run.task.slice(0, 300),
           proposed_action: 'Approve continuation without tool output, edit instructions, retry step, or reject.',
-          evidence: { checkpoint_id: `ckpt-${crypto.randomUUID().slice(0, 8)}`, failed_tool: inv.tool_name, retry_count: run.retry_count },
+          evidence: { checkpoint_id: `ckpt-${crypto.randomUUID()}`, failed_tool: inv.tool_name, retry_count: run.retry_count },
           allowed_actions: ['approve', 'edit', 'reject', 'retry'],
           non_overridable: false,
           state: 'pending',
@@ -1345,7 +1451,7 @@ async function executeRun(run: RunRecord, opts: { skipSimulatedFailure?: boolean
     }
 
     run.checkpoint_step_index += 1;
-    run.checkpoint_id = `ckpt-${crypto.randomUUID().slice(0, 8)}`;
+    run.checkpoint_id = `ckpt-${crypto.randomUUID()}`;
     addEvent(run.id, 'supervisor', 'validate', 'step_validated', 'succeeded', `Validated step ${run.checkpoint_step_index}/${steps.length}.`);
   }
 
@@ -1561,33 +1667,102 @@ function getProviderStatus() {
 
 export function createApiApp() {
   const app = express();
+  const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? '1');
+  if (Number.isInteger(trustProxyHops) && trustProxyHops >= 0 && trustProxyHops <= 5) {
+    app.set('trust proxy', trustProxyHops);
+  }
   app.disable('x-powered-by');
   app.use(compression());
   app.use(express.json({ limit: '1mb' }));
-  app.use((_req: Request, res: Response, next) => {
+  app.use((req: Request, res: Response, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Vary', 'Authorization');
+    }
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';",
+      );
+    }
     next();
   });
 
-  const runIpLimits = new Map<string, { count: number; resetTime: number }>();
-  const runRateLimiter = (req: Request, res: Response, next: Function) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const now = Date.now();
-    const windowMs = 60 * 1000;
-    const maxRuns = 30;
-    let record = runIpLimits.get(ip);
-    if (!record || now > record.resetTime) {
-      record = { count: 1, resetTime: now + windowMs };
-      runIpLimits.set(ip, record);
+  const createBoundedLimiter = (opts: {
+    maxRequests: number;
+    windowMs: number;
+    maxKeys?: number;
+    keyFn: (req: AuthRequest) => string;
+    message: string;
+  }) => {
+    const buckets = new Map<string, { count: number; resetTime: number }>();
+    const maxKeys = opts.maxKeys ?? 5000;
+    const prune = (now: number) => {
+      for (const [k, v] of buckets) {
+        if (now > v.resetTime) buckets.delete(k);
+      }
+      while (buckets.size >= maxKeys) {
+        const oldestKey = buckets.keys().next().value;
+        if (oldestKey === undefined) break;
+        buckets.delete(oldestKey);
+      }
+    };
+    return (req: AuthRequest, res: Response, next: express.NextFunction) => {
+      const now = Date.now();
+      const key = opts.keyFn(req);
+      let record = buckets.get(key);
+      if (!record || now > record.resetTime) {
+        if (buckets.size >= maxKeys) prune(now);
+        record = { count: 1, resetTime: now + opts.windowMs };
+        buckets.set(key, record);
+        return next();
+      }
+      record.count += 1;
+      if (record.count > opts.maxRequests) {
+        const retryAfterSec = Math.max(1, Math.ceil((record.resetTime - now) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSec));
+        return res.status(429).json({ code: 'rate_limit_exceeded', message: opts.message });
+      }
       return next();
-    }
-    record.count += 1;
-    if (record.count > maxRuns) {
-      return res.status(429).json({ code: 'rate_limit_exceeded', message: 'Too many run creation requests. Please wait a minute.' });
-    }
-    next();
+    };
   };
+
+  const ipKey = (req: Request) => `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+  const userKey = (req: AuthRequest) => `uid:${req.user?.uid || req.ip || 'unknown'}`;
+
+  const apiIpRateLimiter = createBoundedLimiter({
+    maxRequests: 180,
+    windowMs: 60_000,
+    keyFn: ipKey,
+    message: 'Too many requests from this IP address. Please wait a minute and retry.',
+  });
+  const userReadLimiter = createBoundedLimiter({
+    maxRequests: 120,
+    windowMs: 60_000,
+    keyFn: userKey,
+    message: 'Too many requests for your account. Please wait a moment and retry.',
+  });
+  const userWriteLimiter = createBoundedLimiter({
+    maxRequests: 30,
+    windowMs: 60_000,
+    keyFn: userKey,
+    message: 'Too many updates in a short time. Please wait a minute and retry.',
+  });
+  const runRateLimiter = createBoundedLimiter({
+    maxRequests: 20,
+    windowMs: 60_000,
+    keyFn: userKey,
+    message: 'Too many run creation requests. Please wait a minute.',
+  });
+
+  app.use('/api', (req: AuthRequest, res: Response, next: express.NextFunction) => {
+    if (req.path === '/health/live' || req.path === '/health/ready') return next();
+    return apiIpRateLimiter(req, res, next);
+  });
 
   app.get('/api/health/live', (_req: Request, res: Response) => {
     res.json({ status: 'ok' });
@@ -1630,23 +1805,26 @@ export function createApiApp() {
     });
   });
 
-  app.get('/api/runs', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.get('/api/runs', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const filter = String(req.query.status || 'all');
+      const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit ?? '50'), 10) || 50));
+      const offset = Math.max(0, Number.parseInt(String(req.query.offset ?? '0'), 10) || 0);
       let rows = USE_CLOUDSQL && dbUserId !== null
-        ? await dbListRuns(dbUserId)
+        ? await dbListRuns(dbUserId, limit, offset)
         : store.runs.filter((r) => r.owner_id === uid);
       if (filter === 'active') rows = rows.filter((r) => r.status === 'queued' || r.status === 'running');
       else if (filter === 'terminal') rows = rows.filter((r) => ['succeeded', 'failed', 'cancelled'].includes(r.status));
       else if (filter !== 'all') rows = rows.filter((r) => r.status === filter);
-      res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+      const sorted = [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at));
+      res.json(USE_CLOUDSQL && dbUserId !== null ? sorted : sorted.slice(offset, offset + limit));
     } catch (err) {
       sendRouteError(res, err);
     }
   });
 
-  app.get('/api/runs/:runId', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.get('/api/runs/:runId', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const run = USE_CLOUDSQL && dbUserId !== null
@@ -1659,7 +1837,7 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/runs/:runId/events', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.get('/api/runs/:runId/events', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const run = USE_CLOUDSQL && dbUserId !== null
@@ -1668,7 +1846,7 @@ export function createApiApp() {
       if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
       const evs = USE_CLOUDSQL && dbUserId !== null
         ? await dbListEvents(dbUserId, run.id)
-        : store.events[run.id] ?? [];
+        : (store.events[run.id] ?? []).slice(0, 500);
       res.json(evs);
     } catch (err) {
       sendRouteError(res, err);
@@ -1718,7 +1896,7 @@ export function createApiApp() {
         await syncUserRunContextToMemory(dbUserId, uid);
       }
 
-      const id = `run-${crypto.randomUUID().slice(0, 8)}`;
+      const id = `run-${crypto.randomUUID()}`;
       const run: RunRecord = {
         id,
         owner_id: uid,
@@ -1772,7 +1950,7 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/runs/:runId/cancel', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/runs/:runId/cancel', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       let run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid);
@@ -1801,7 +1979,7 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/runs/:runId/retry', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/runs/:runId/retry', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       let run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid);
@@ -1844,23 +2022,26 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/reviews', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.get('/api/reviews', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const state = String(req.query.state || 'all');
+      const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit ?? '50'), 10) || 50));
+      const offset = Math.max(0, Number.parseInt(String(req.query.offset ?? '0'), 10) || 0);
       let rows = USE_CLOUDSQL && dbUserId !== null
-        ? await dbListReviews(dbUserId, state)
+        ? await dbListReviews(dbUserId, state, limit, offset)
         : store.reviews.filter((r) => r.owner_id === uid);
       if (!(USE_CLOUDSQL && dbUserId !== null) && state !== 'all') {
         rows = rows.filter((r) => r.state === state);
       }
-      res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+      const sorted = [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at));
+      res.json(USE_CLOUDSQL && dbUserId !== null ? sorted : sorted.slice(offset, offset + limit));
     } catch (err) {
       sendRouteError(res, err);
     }
   });
 
-  app.post('/api/reviews/:reviewId/decision', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/reviews/:reviewId/decision', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       let item = store.reviews.find((r) => r.id === req.params.reviewId && r.owner_id === uid);
@@ -1967,11 +2148,12 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/memory', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.get('/api/memory', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const scopeRaw = String(req.query.scope || 'all');
-      const q = String(req.query.q || '').trim().toLowerCase();
+      const q = String(req.query.q || '').trim().slice(0, 200).toLowerCase();
+      const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? '50'), 10) || 50));
       let validatedScope = 'all';
       if (scopeRaw !== 'all') {
         try {
@@ -1981,19 +2163,19 @@ export function createApiApp() {
         }
       }
       if (USE_CLOUDSQL && dbUserId !== null) {
-        const rows = await dbListMemory(dbUserId, uid, validatedScope, q);
+        const rows = await dbListMemory(dbUserId, uid, validatedScope, q, limit);
         return res.json(rows);
       }
       let rows = store.memory.filter((m) => m.owner_id === uid && !m.deleted_at);
       if (validatedScope !== 'all') rows = rows.filter((m) => m.scope === validatedScope);
       if (q) rows = rows.filter((m) => m.content.toLowerCase().includes(q));
-      res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+      res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit));
     } catch (err) {
       sendRouteError(res, err);
     }
   });
 
-  app.post('/api/memory', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/memory', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const content = String(req.body?.content ?? '').trim();
@@ -2018,7 +2200,7 @@ export function createApiApp() {
       }
 
       const item: MemoryItem = {
-        id: `mem-${crypto.randomUUID().slice(0, 8)}`,
+        id: `mem-${crypto.randomUUID()}`,
         owner_id: uid,
         scope,
         category,
@@ -2039,7 +2221,7 @@ export function createApiApp() {
     }
   });
 
-  app.delete('/api/memory/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.delete('/api/memory/:id', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       if (USE_CLOUDSQL && dbUserId !== null) {
@@ -2060,7 +2242,7 @@ export function createApiApp() {
     }
   });
 
-  app.delete('/api/memory', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.delete('/api/memory', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       let scope: string;
@@ -2095,10 +2277,11 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/documents', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.get('/api/documents', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const scopeRaw = String(req.query.scope || 'all');
+      const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? '100'), 10) || 100));
       let validatedScope = 'all';
       if (scopeRaw !== 'all') {
         try {
@@ -2108,18 +2291,18 @@ export function createApiApp() {
         }
       }
       if (USE_CLOUDSQL && dbUserId !== null) {
-        const rows = await dbListDocuments(dbUserId, uid, validatedScope);
+        const rows = await dbListDocuments(dbUserId, uid, validatedScope, limit);
         return res.json(rows);
       }
       let rows = store.documents.filter((d) => d.owner_id === uid);
       if (validatedScope !== 'all') rows = rows.filter((d) => d.scope === validatedScope);
-      res.json(rows);
+      res.json(rows.slice(0, limit));
     } catch (err) {
       sendRouteError(res, err);
     }
   });
 
-  app.post('/api/documents', requireAuth, async (req: AuthRequest, res: Response) => {
+  app.post('/api/documents', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
     try {
       const { uid, dbUserId } = await resolveAuthOwner(req);
       const title = String(req.body?.title ?? '').trim();
@@ -2137,7 +2320,7 @@ export function createApiApp() {
         return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
       }
       const doc: KnowledgeDoc = {
-        id: `doc-${crypto.randomUUID().slice(0, 8)}`,
+        id: `doc-${crypto.randomUUID()}`,
         owner_id: uid,
         scope,
         title: title.slice(0, 200),
@@ -2176,9 +2359,12 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Agent Orchestration preview listening on http://localhost:${PORT}`);
   });
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 35_000;
+  server.keepAliveTimeout = 65_000;
 }
 
 const isDirectRun =

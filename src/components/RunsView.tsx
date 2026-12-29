@@ -165,19 +165,19 @@ export function RunsView({
           />
         )}
 
-        <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
+        <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
-              <Heading level={1} className="text-lg font-semibold text-[#FFF3C2]">
+              <Heading level={1} className="text-lg font-semibold text-[var(--cc-text)]">
                 {detail.task_title}
               </Heading>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#F5D76A]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--cc-text-secondary)]">
                 <span className="font-mono">run:{detail.id}</span>
                 <span className="font-mono">thread:{detail.thread_id}</span>
                 {detail.checkpoint_id && <span className="font-mono">ckpt:{detail.checkpoint_id}</span>}
                 <span>Provider: {detail.provider} ({detail.model})</span>
-                <span>Duration: {formatDuration(detail.started_at, detail.completed_at)}</span>
-                <span>Calls: {detail.model_calls} model / {detail.tool_calls} tool</span>
+                <span className="tabular-nums">Duration: {formatDuration(detail.started_at, detail.completed_at)}</span>
+                <span className="tabular-nums">Calls: {detail.model_calls} model / {detail.tool_calls} tool</span>
               </div>
             </div>
             <StatusBadge status={detail.status} />
@@ -230,7 +230,7 @@ export function RunsView({
               />
             ) : (
               detail.matched_memory_ids.length > 0 && (
-                <Text color="secondary" className="block text-xs text-[#F5D76A]/90">
+                <Text color="secondary" className="block text-xs text-[var(--cc-text-secondary)]">
                   Matched scoped memory (<span className="font-mono">{detail.memory_scope}</span>):{' '}
                   <span className="font-mono">{detail.matched_memory_ids.join(', ')}</span>
                 </Text>
@@ -258,12 +258,12 @@ export function RunsView({
         {detail.final_result && (
           <section
             aria-labelledby="final-answer-heading"
-            className="rounded-xl border border-emerald-400/55 bg-[#123326] p-5"
+            className="rounded-2xl border border-[var(--cc-success-border)] bg-[var(--cc-success-bg)] p-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-400/30 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cc-success-border)]/50 pb-3">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-300" aria-hidden="true" />
-                <Heading level={2} id="final-answer-heading" className="text-base font-semibold text-[#FFF3C2]">
+                <CheckCircle2 className="h-5 w-5 text-[var(--cc-success-icon)]" aria-hidden="true" />
+                <Heading level={2} id="final-answer-heading" className="text-base font-semibold text-[var(--cc-text)]">
                   Final answer
                 </Heading>
               </div>
@@ -286,12 +286,12 @@ export function RunsView({
           />
         )}
 
-        <div className="border-t border-[#7A5200] pt-5">
+        <div className="border-t border-[var(--cc-border-subtle)] pt-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <Heading level={2} className="text-sm font-semibold text-[#F5D76A]">
+            <Heading level={2} className="text-sm font-semibold text-[var(--cc-accent)]">
               Intermediate agent activity
             </Heading>
-            <span className="text-xs text-[#F5D76A]/80">
+            <span className="text-xs text-[var(--cc-text-secondary)]">
               Supervisor plan, tool outputs, and trace events
             </span>
           </div>
@@ -301,28 +301,28 @@ export function RunsView({
           </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
-              <Heading level={3} className="text-sm font-semibold text-[#FFF3C2]">
+            <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+              <Heading level={3} className="text-sm font-semibold text-[var(--cc-text)]">
                 Bounded supervisor plan
               </Heading>
               {!detail.plan ? (
-                <div className="mt-3 flex items-center gap-2 text-sm text-[#F5D76A]/80">
+                <div className="mt-3 flex items-center gap-2 text-sm text-[var(--cc-text-secondary)]">
                   {detail.status === 'running' && <Spinner size="sm" />}
                   <span>Plan pending…</span>
                 </div>
               ) : (
                 <div className="mt-3 space-y-2.5">
-                  <Text color="secondary" className="block text-xs text-[#F5D76A]">
+                  <Text color="secondary" className="block text-xs text-[var(--cc-text-secondary)]">
                     {detail.plan.summary}
                   </Text>
                   {detail.plan.steps.map((step) => (
-                    <div key={step.step_id} className="rounded-lg border border-[#7A5200] bg-[#2B1D00] p-3">
+                    <div key={step.step_id} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-[#FFF3C2]">{step.title}</span>
+                        <span className="text-sm font-medium text-[var(--cc-text)]">{step.title}</span>
                         <Badge variant="neutral" label={step.specialist} />
                       </div>
-                      <p className="mt-1.5 text-xs text-[#FFF3C2]/80">
-                        Tool: <code className="font-mono text-[#F5D76A]">{step.tool_name ?? 'none'}</code>{' '}
+                      <p className="mt-1.5 text-xs text-[var(--cc-text-muted)]">
+                        Tool: <code className="font-mono text-[var(--cc-accent)]">{step.tool_name ?? 'none'}</code>{' '}
                         &middot; Expected: {step.expected_output}
                       </p>
                     </div>
@@ -331,31 +331,31 @@ export function RunsView({
               )}
             </Card>
 
-            <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
-              <Heading level={3} className="text-sm font-semibold text-[#FFF3C2]">
+            <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+              <Heading level={3} className="text-sm font-semibold text-[var(--cc-text)]">
                 Tool invocations ({detail.tool_invocations.length}/{detail.budgets.max_tool_calls_per_run})
               </Heading>
               {detail.tool_invocations.length === 0 ? (
-                <p className="mt-3 text-sm text-[#F5D76A]/80">No tool calls recorded yet.</p>
+                <p className="mt-3 text-sm text-[var(--cc-text-secondary)]">No tool calls recorded yet.</p>
               ) : (
                 <div className="mt-3 space-y-2">
                   {detail.tool_invocations.map((inv) => {
                     const open = Boolean(expandedTools[inv.id]);
                     return (
-                      <div key={inv.id} className="rounded-lg border border-[#7A5200] bg-[#2B1D00]">
+                      <div key={inv.id} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)]">
                         <button
                           type="button"
                           aria-expanded={open}
                           onClick={() => setExpandedTools((m) => ({ ...m, [inv.id]: !open }))}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs hover:bg-[#7A5200]/25"
+                          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs transition-colors hover:bg-[var(--cc-surface-hover)]"
                         >
-                          <span className="flex items-center gap-2 font-medium text-[#FFF3C2]">
+                          <span className="flex items-center gap-2 font-medium text-[var(--cc-text)]">
                             {open ? (
-                              <ChevronDown className="h-3.5 w-3.5 text-[#F5D76A]" aria-hidden="true" />
+                              <ChevronDown className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
                             ) : (
-                              <ChevronRight className="h-3.5 w-3.5 text-[#F5D76A]" aria-hidden="true" />
+                              <ChevronRight className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
                             )}
-                            <code className="font-mono text-[#F5D76A]">{inv.tool_name}</code>
+                            <code className="font-mono text-[var(--cc-accent)]">{inv.tool_name}</code>
                             <Badge
                               variant={
                                 inv.status === 'succeeded'
@@ -367,19 +367,19 @@ export function RunsView({
                               label={inv.status}
                             />
                           </span>
-                          <span className="font-mono text-[#F5D76A]/85">{inv.duration_ms} ms</span>
+                          <span className="font-mono tabular-nums text-[var(--cc-text-secondary)]">{inv.duration_ms} ms</span>
                         </button>
                         {open && (
-                          <div className="space-y-2 border-t border-[#7A5200] bg-[#2B1D00]/90 p-3 text-xs">
+                          <div className="space-y-2 border-t border-[var(--cc-border-subtle)] p-3 text-xs">
                             <div>
-                              <p className="font-medium text-[#F5D76A]">Input summary</p>
-                              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[#FFF3C2]">
+                              <p className="font-medium text-[var(--cc-accent)]">Input summary</p>
+                              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
                                 {inv.input_summary}
                               </pre>
                             </div>
                             <div>
-                              <p className="font-medium text-[#F5D76A]">Output (untrusted content isolated)</p>
-                              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[#FFF3C2]">
+                              <p className="font-medium text-[var(--cc-accent)]">Output (untrusted content isolated)</p>
+                              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
                                 {inv.output_summary}
                               </pre>
                             </div>
@@ -393,14 +393,14 @@ export function RunsView({
             </Card>
           </div>
 
-          <Card padding={5} className="mt-5 rounded-xl border border-[#7A5200] bg-[#4A3200]">
-            <Heading level={3} className="text-sm font-semibold text-[#FFF3C2]">
+          <Card padding={5} className="cc-liquid-surface mt-5 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+            <Heading level={3} className="text-sm font-semibold text-[var(--cc-text)]">
               Execution trace timeline
             </Heading>
             {events.length === 0 ? (
-              <p className="mt-3 text-sm text-[#F5D76A]/80">No events recorded yet.</p>
+              <p className="mt-3 text-sm text-[var(--cc-text-secondary)]">No events recorded yet.</p>
             ) : (
-              <ol className="mt-3 divide-y divide-[#7A5200]/70">
+              <ol className="mt-3 divide-y divide-[var(--cc-border-subtle)]">
                 {events.map((ev) => {
                   const open = Boolean(expandedEvents[ev.id]);
                   return (
@@ -413,19 +413,19 @@ export function RunsView({
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                            <span className="font-mono text-[#F5D76A]/70">#{ev.sequence}</span>
-                            <span className="font-medium text-[#FFF3C2]">{ev.actor}</span>
-                            <code className="font-mono text-[#F5D76A]">{ev.node}</code>
+                            <span className="font-mono text-[var(--cc-text-secondary)]">#{ev.sequence}</span>
+                            <span className="font-medium text-[var(--cc-text)]">{ev.actor}</span>
+                            <code className="font-mono text-[var(--cc-accent)]">{ev.node}</code>
                             <Badge variant="neutral" label={ev.outcome} />
                           </div>
-                          <p className="mt-1 text-sm text-[#FFF3C2]/90">{ev.summary}</p>
+                          <p className="mt-1 text-sm text-[var(--cc-text-muted)]">{ev.summary}</p>
                         </div>
-                        <span className="shrink-0 font-mono text-[11px] text-[#F5D76A]/75">
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--cc-text-secondary)]">
                           {new Date(ev.created_at).toLocaleTimeString()}
                         </span>
                       </button>
                       {open && (
-                        <pre className="mt-2 overflow-x-auto rounded-lg border border-[#7A5200] bg-[#2B1D00] p-2.5 font-mono text-xs text-[#FFF3C2]">
+                        <pre className="mt-2 overflow-x-auto rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-2.5 font-mono text-xs text-[var(--cc-text)]">
                           {JSON.stringify(
                             { event_type: ev.event_type, tool_name: ev.tool_name, metadata: ev.metadata },
                             null,
@@ -448,10 +448,10 @@ export function RunsView({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Heading level={1} className="text-2xl font-semibold tracking-tight text-[#FFF3C2]">
+          <Heading level={1} className="text-2xl font-semibold tracking-tight text-[var(--cc-text)]">
             Runs
           </Heading>
-          <Text color="secondary" className="mt-1 block text-sm text-[#F5D76A]">
+          <Text color="secondary" className="mt-1 block text-sm text-[var(--cc-text-secondary)]">
             Durable run history, execution traces, and checkpoint status.
           </Text>
         </div>
@@ -459,7 +459,7 @@ export function RunsView({
           <div
             role="group"
             aria-label="Filter runs by status"
-            className="relative flex flex-wrap gap-1 rounded-xl border border-[#7A5200] bg-[#4A3200] p-1 shadow-[inset_0_1px_4px_rgba(0,0,0,0.35)]"
+            className="relative flex flex-wrap gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] p-1 shadow-[var(--cc-inset-shadow)]"
           >
             {([
               ['all', 'All'],
@@ -475,10 +475,10 @@ export function RunsView({
                   aria-pressed={active}
                   onClick={() => setFilter(key)}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-                  className={`relative rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D76A] ${
+                  className={`relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
                     active
-                      ? 'font-semibold text-[#2B1D00]'
-                      : 'text-[#FFF3C2] hover:text-[#F5D76A]'
+                      ? 'font-semibold text-[var(--cc-primary-text)]'
+                      : 'text-[var(--cc-text)] hover:text-[var(--cc-accent)]'
                   }`}
                 >
                   {active && (
@@ -490,7 +490,7 @@ export function RunsView({
                           ? { duration: 0 }
                           : { type: 'spring', stiffness: 320, damping: 24, mass: 0.85 }
                       }
-                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#E5B832] via-[#C99610] to-[#B78400] shadow-[0_2px_12px_rgba(229,184,50,0.38),inset_0_1px_0_rgba(255,243,194,0.45)]"
+                      className="cc-liquid-pill-active absolute inset-0 rounded-full"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -506,37 +506,37 @@ export function RunsView({
       {loading ? (
         <ListSkeleton rows={4} />
       ) : runs.length === 0 ? (
-        <Card padding={6} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
+        <Card padding={6} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
           <EmptyState
-            icon={<Activity className="h-8 w-8 text-[#F5D76A]" aria-hidden="true" />}
+            icon={<Activity className="h-8 w-8 text-[var(--cc-accent)]" aria-hidden="true" />}
             title="No matching runs"
             description="No runs match this filter. Submit a task from New task to start an orchestration run."
           />
         </Card>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[#7A5200] bg-[#4A3200]">
-          <ul className="divide-y divide-[#7A5200]/75">
+        <div className="cc-liquid-surface overflow-hidden rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+          <ul className="divide-y divide-[var(--cc-border-subtle)]">
             {runs.map((run) => (
               <li key={run.id}>
                 <button
                   type="button"
                   onClick={() => onSelectRun(run.id)}
-                  className="flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-[#2B1D00]/45 focus:bg-[#2B1D00]/45 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-[var(--cc-surface-hover)] focus:bg-[var(--cc-surface-hover)] sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-[#FFF3C2]">{run.task_title}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#F5D76A]">
+                    <p className="truncate text-sm font-medium text-[var(--cc-text)]">{run.task_title}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--cc-text-secondary)]">
                       <span className="font-mono">{run.id}</span>
                       <span className="uppercase">{run.provider}</span>
                       <span>{new Date(run.created_at).toLocaleString()}</span>
-                      <span>
+                      <span className="tabular-nums">
                         {run.status === 'running' || run.status === 'queued'
                           ? 'In progress'
                           : formatDuration(run.started_at, run.completed_at)}
                       </span>
                       {!run.memory_enabled && <span>Memory off</span>}
                       {run.deterministic_mode && (
-                        <span className="text-[#F5D76A]">
+                        <span className="text-[var(--cc-accent)]">
                           {run.fallback_reason ? 'Demo fallback' : 'Test mode'}
                         </span>
                       )}

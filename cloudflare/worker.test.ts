@@ -26,6 +26,10 @@ test('resolveUpstreamUrl rejects missing, http, credentialed, and private/loopba
   assert.equal(resolveUpstreamUrl('https://app.example.com/api/runs', 'https://10.0.0.5').ok, false);
   assert.equal(resolveUpstreamUrl('https://app.example.com/api/runs', 'https://192.168.1.10').ok, false);
   assert.equal(resolveUpstreamUrl('https://app.example.com/api/runs', 'https://172.16.0.9').ok, false);
+  assert.equal(resolveUpstreamUrl('https://app.example.com/api/runs', 'https://100.64.0.1').ok, false);
+  assert.equal(resolveUpstreamUrl('https://app.example.com/api/runs', 'https://metadata.google.internal').ok, false);
+  assert.equal(resolveUpstreamUrl('https://app.example.com/api/runs', 'https://[::ffff:7f00:1]').ok, false);
+  assert.equal(resolveUpstreamUrl('https://app.example.com/api/runs', 'https://[fe80::1]').ok, false);
 });
 
 test('resolveUpstreamUrl preserves path and query for public https origin', () => {
@@ -50,7 +54,25 @@ test('proxyApiRequest returns 503 when API_BASE_URL is unset', async () => {
   assert.equal(resp.headers.get('X-Content-Type-Options'), 'nosniff');
 });
 
-test('proxyApiRequest forwards safe headers, attaches server bearer token, and strips set-cookie', async () => {
+test('proxyApiRequest rejects anonymous requests on protected routes even if API_BEARER_TOKEN is set', async () => {
+  let calledUpstream = false;
+  const resp = await proxyApiRequest(
+    new Request('https://app.example.com/api/runs', { method: 'GET' }),
+    mockEnv({
+      API_BASE_URL: 'https://api.example.com',
+      API_BEARER_TOKEN: 'server-secret-token',
+    }),
+    async () => {
+      calledUpstream = true;
+      return new Response('{}', { status: 200 });
+    },
+  );
+  assert.equal(resp.status, 401);
+  assert.equal(calledUpstream, false);
+  assert.equal(resp.headers.get('Cache-Control'), 'no-store');
+});
+
+test('proxyApiRequest forwards caller auth and safe headers, strips set-cookie, and sets private no-store cache headers', async () => {
   let seenUrl = '';
   let seenAuth = '';
   let seenCookie = '';
@@ -61,6 +83,7 @@ test('proxyApiRequest forwards safe headers, attaches server bearer token, and s
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: 'Bearer caller-id-token',
         'Idempotency-Key': 'idem-123',
         Cookie: 'should-not-forward=1',
       },
@@ -88,10 +111,12 @@ test('proxyApiRequest forwards safe headers, attaches server bearer token, and s
 
   assert.equal(resp.status, 202);
   assert.equal(seenUrl, 'https://api.example.com/api/runs');
-  assert.equal(seenAuth, 'Bearer server-secret-token');
+  assert.equal(seenAuth, 'Bearer caller-id-token');
   assert.equal(seenCookie, '');
   assert.equal(seenIdem, 'idem-123');
   assert.equal(resp.headers.get('set-cookie'), null);
+  assert.equal(resp.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(resp.headers.get('Vary'), 'Authorization');
   assert.equal(resp.headers.get('X-Frame-Options'), 'DENY');
 });
 

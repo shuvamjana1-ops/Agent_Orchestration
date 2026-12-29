@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
-import { Card } from '@astryxdesign/core/Card';
-import { Heading } from '@astryxdesign/core/Heading';
-import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { Text } from '@astryxdesign/core/Text';
-import { ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AlertCircle, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { api, ApiError } from '../api';
-import { RectangleButtons } from '../shaders/neuform-isolated/GenerateButton';
 import type { PublicSettings, RunRecord } from '../types';
 import { ErrorNotice } from './StatusBadge';
 
@@ -17,34 +12,60 @@ interface SubmitError {
   recovery?: string;
 }
 
+const STARTER_EXAMPLES = [
+  {
+    label: 'Calculate & check date',
+    prompt: 'Calculate (240 * 15) / 4 and check today date',
+  },
+  {
+    label: 'Summarize notes',
+    prompt: 'Search safety checklist notes and count words',
+  },
+  {
+    label: 'Check JSON data',
+    prompt: 'Inspect JSON: {"service":"orchestrator","runs":42,"healthy":true}',
+  },
+  {
+    label: 'Summarize a table',
+    prompt: 'Summarize CSV:\nregion,runs,errors\nus-east,120,2\neu-west,85,0',
+  },
+] as const;
+
+const PROVIDER_LABELS: Record<ProviderChoice, string> = {
+  gemini: 'Gemini',
+  openai: 'OpenAI',
+  groq: 'Groq',
+  openrouter: 'OpenRouter',
+};
+
 function getSubmitRecoveryHint(err: ApiError): string {
   const code = err.code ?? '';
   if (code === 'invalid_scope' || err.status === 400) {
-    return "Use 1–64 lowercase letters, numbers, '-' or '_', and select an allowlisted model.";
+    return "Use a simple folder name with lowercase letters, numbers, '-' or '_', and pick a listed model.";
   }
   if (code === 'provider_not_configured' || err.status === 422) {
-    return 'Set GEMINI_API_KEY, OPENAI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY in your server environment, or switch to an available provider.';
+    return 'This service is not set up on the server yet. Open Options and choose one marked Ready.';
   }
   if (err.status === 403) {
-    return 'Remove shell execution, arbitrary code, or external side-effect requests and submit a bounded read-only or analysis task.';
+    return 'For safety, this app cannot run commands or change external systems. Try asking a question or analysis task instead.';
   }
   if (code === 'offline') {
-    return 'Reconnect to the internet and submit again. Your draft is preserved.';
+    return 'Reconnect to the internet and try again. Your text is still here.';
   }
   if (code === 'timeout' || err.status === 408) {
-    return 'The request took too long to finish. Check your connection and retry.';
+    return 'That took too long to finish. Check your connection and try again.';
   }
   if (code === 'session_expired' || err.status === 401) {
-    return 'Your sign-in session expired or could not be verified. Sign in with Google again to continue.';
+    return 'Your sign-in expired. Please sign in with Google again.';
   }
   if (err.status === 409) {
-    return 'This run conflicted with an existing state update. Refresh the Runs list and try again.';
+    return 'This task clashed with a recent update. Open History and try again.';
   }
   if (err.status === 429) {
-    return 'Too many runs were submitted in a short window. Wait a minute before trying again.';
+    return 'Too many tasks were sent at once. Wait a minute and try again.';
   }
   if (err.status === 503) {
-    return 'The service is temporarily unavailable for maintenance. Please try again in a few moments.';
+    return 'The service is briefly unavailable. Please try again in a moment.';
   }
   if (
     code === 'backend_not_configured' ||
@@ -55,9 +76,9 @@ function getSubmitRecoveryHint(err: ApiError): string {
     err.status === 405 ||
     err.status === 502
   ) {
-    return 'Ensure the backend API is running and API_BASE_URL (or VITE_API_BASE_URL on static hosts like Vercel or Cloudflare Pages) points to it.';
+    return 'The app could not reach its server. Please check that the server is running and try again.';
   }
-  return 'Check your connection and server availability, then try again.';
+  return 'Check your internet connection and try again.';
 }
 
 export function NewTaskView({
@@ -75,9 +96,10 @@ export function NewTaskView({
   const [memoryScope, setMemoryScope] = useState('default');
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [requestUnknownTool, setRequestUnknownTool] = useState(false);
-  const [showTesting, setShowTesting] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<SubmitError | null>(null);
+  const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!providerInitialized && settings) {
@@ -115,7 +137,10 @@ export function NewTaskView({
     e.preventDefault();
     setError(null);
     if (!task.trim()) {
-      setError({ message: 'Please enter a task description before submitting.' });
+      setError({
+        message: 'Please describe what you need help with first.',
+        recovery: 'Type a task above or pick one of the starter examples.',
+      });
       return;
     }
     setSubmitting(true);
@@ -142,8 +167,8 @@ export function NewTaskView({
         });
       } else {
         setError({
-          message: 'Failed to create run.',
-          recovery: 'Check your connection and server availability, then try again.',
+          message: 'We could not start this task.',
+          recovery: 'Check your connection and try again.',
         });
       }
     } finally {
@@ -152,229 +177,264 @@ export function NewTaskView({
   };
 
   return (
-    <div className="space-y-5">
-      <header className="space-y-1.5">
-        <Heading level={1} className="text-2xl font-semibold tracking-tight text-[#FFF3C2]">
-          New task
-        </Heading>
-        <Text color="secondary" className="block text-sm text-[#F5D76A]">
-          Submit a bounded task to the supervisor. External side-effecting actions remain disabled; failing or policy-blocked steps pause for human review.
-        </Text>
+    <div className="apple-screen mx-auto w-full max-w-3xl space-y-8 py-2 sm:py-6">
+      {/* Clear, welcoming header — zero jargon */}
+      <header className="space-y-2 px-1">
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[34px]">
+          What would you like help with?
+        </h1>
+        <p className="max-w-xl text-[15px] leading-relaxed text-[var(--cc-text-secondary)]">
+          Write your task in plain English. We will pause and ask before taking any risky step.
+        </p>
       </header>
 
-      <Card
-        padding={6}
-        className="rounded-xl border border-[#7A5200] bg-[#4A3200]"
-      >
-        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      {/* Main calm task card — generous 8px grid spacing, soft corners, subtle shadow */}
+      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
           {error && <ErrorNotice message={error.message} recovery={error.recovery} />}
 
-          <div>
-            <label htmlFor="task-input" className="block text-sm font-medium text-[#FFF3C2]">
-              Task description
+          {/* Primary input */}
+          <div className="space-y-2">
+            <label
+              htmlFor="task-input"
+              className="block text-[14px] font-medium text-[var(--cc-text)]"
+            >
+              Your task
             </label>
             <textarea
               id="task-input"
-              rows={5}
+              rows={4}
               value={task}
               onChange={(e) => {
                 setTask(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="e.g., Calculate (145 * 18) / 3 and summarize capacity estimate notes."
-              aria-describedby="task-input-hint"
-              className="mt-1.5 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3.5 py-2.5 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+              placeholder="Ask a question, do quick math, or paste notes to summarize…"
+              aria-describedby="starter-examples-label"
+              className="min-h-[128px] w-full resize-y rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 py-4 text-[15px] leading-relaxed text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
             />
-            <p id="task-input-hint" className="mt-1.5 text-xs text-[#F5D76A]/85">
-              Quick examples:
+          </div>
+
+          {/* Quiet starter examples — 44px touch targets */}
+          <div className="space-y-2">
+            <p
+              id="starter-examples-label"
+              className="text-[13px] text-[var(--cc-text-secondary)]"
+            >
+              Or start with an example
             </p>
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              {[
-                'Calculate (240 * 15) / 4 and check today date',
-                'Search safety checklist notes and count words',
-                'Inspect JSON: {"service":"orchestrator","runs":42,"healthy":true}',
-                'Summarize CSV:\nregion,runs,errors\nus-east,120,2\neu-west,85,0',
-              ].map((sample) => (
+            <div className="flex flex-wrap gap-2">
+              {STARTER_EXAMPLES.map((example) => (
                 <button
-                  key={sample}
+                  key={example.label}
                   type="button"
                   onClick={() => {
-                    setTask(sample);
+                    setTask(example.prompt);
                     if (error) setError(null);
                   }}
-                  className="min-h-[32px] rounded-md border border-[#7A5200] bg-[#2B1D00] px-3 py-1.5 text-left text-xs text-[#F5D76A] transition-colors hover:border-[#F5D76A] hover:bg-[#7A5200]/35"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] px-4 py-2 text-[13px] font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
                 >
-                  {sample.split('\n')[0]}
+                  {example.label}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="provider-select" className="text-sm font-medium text-[#FFF3C2]">
-                  Provider adapter
-                </label>
-                {selectedProvider && (
-                  <Badge
-                    variant={selectedProvider.configured ? 'green' : 'yellow'}
-                    label={selectedProvider.configured ? 'Available' : 'Not configured'}
-                    icon={
-                      <StatusDot
-                        variant={selectedProvider.configured ? 'success' : 'warning'}
-                        label={selectedProvider.configured ? 'Available' : 'Not configured'}
-                      />
-                    }
-                  />
-                )}
-              </div>
-              <select
-                id="provider-select"
-                value={provider}
-                onChange={(e) => {
-                  const next = e.target.value as ProviderChoice;
-                  setProvider(next);
-                  setSelectedModel(settings?.providers?.[next]?.default_model ?? '');
-                  if (error) setError(null);
-                }}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 text-sm text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
-              >
-                <option value="gemini">
-                  Gemini ({settings?.providers?.gemini?.default_model ?? 'gemini-helium'})
-                </option>
-                <option value="openai">
-                  OpenAI ({settings?.providers?.openai?.default_model ?? 'gpt-4o-mini'})
-                </option>
-                <option value="groq">
-                  Groq ({settings?.providers?.groq?.default_model ?? 'openai/gpt-oss-120b'})
-                </option>
-                <option value="openrouter">
-                  OpenRouter ({settings?.providers?.openrouter?.default_model ?? 'openrouter/free'})
-                </option>
-              </select>
-              {providerModels.length > 1 && (
-                <div className="mt-2">
-                  <label htmlFor="model-select" className="block text-xs font-medium text-[#F5D76A]">
-                    {provider === 'groq' ? 'Groq model' : provider === 'openrouter' ? 'OpenRouter model' : 'Model'}
-                  </label>
-                  <select
-                    id="model-select"
-                    value={selectedModel || selectedProvider?.default_model || providerModels[0]}
-                    onChange={(e) => {
-                      setSelectedModel(e.target.value);
-                      if (error) setError(null);
-                    }}
-                    className="mt-1 h-9 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-2.5 font-mono text-xs text-[#FFF3C2] focus:border-[#F5D76A] focus:outline-none"
-                  >
-                    {providerModels.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              {selectedProvider && !selectedProvider.configured && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[#F5D76A]">
-                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{selectedProvider.reason}</span>
-                </p>
-              )}
+          {/* One clear primary action row */}
+          <div className="flex flex-col-reverse gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 text-[13px] text-[var(--cc-text-secondary)]">
+              <span>
+                Using {PROVIDER_LABELS[provider]}
+                {memoryEnabled ? ' · Saved notes on' : ' · Saved notes off'}
+              </span>
+              {task.trim() ? <span> · Unsaved draft</span> : null}
             </div>
 
-            <div>
-              <label htmlFor="memory-scope" className="flex h-5 items-center text-sm font-medium text-[#FFF3C2]">
-                Memory scope
-              </label>
-              <input
-                id="memory-scope"
-                type="text"
-                value={memoryScope}
-                onChange={(e) => {
-                  setMemoryScope(e.target.value);
-                  if (error) setError(null);
-                }}
-                disabled={!memoryEnabled}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 font-mono text-sm text-[#FFF3C2] disabled:opacity-45 focus:border-[#F5D76A] focus:outline-none"
-              />
-              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-[#F5D76A]">
-                <input
-                  type="checkbox"
-                  checked={memoryEnabled}
-                  onChange={(e) => setMemoryEnabled(e.target.checked)}
-                  className="h-4 w-4 rounded border-[#7A5200] accent-[#B78400]"
-                />
-                <span>Enable scoped long-term memory for this run</span>
-              </label>
-            </div>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="apple-primary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-8 py-3 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cc-surface)] sm:w-auto sm:shrink-0"
+            >
+              {submitting ? 'Starting…' : 'Start task'}
+            </button>
           </div>
 
-          <div className="border-t border-[#7A5200]/70 pt-3">
+          {/* Secondary settings tucked cleanly inside an expandable menu */}
+          <div className="border-t border-[var(--cc-border-subtle)] pt-4">
             <button
               type="button"
-              aria-expanded={showTesting}
-              aria-controls="policy-test-controls"
-              onClick={() => setShowTesting((prev) => !prev)}
-              className="flex min-h-[32px] w-full items-center justify-between gap-2 py-1.5 text-xs font-medium text-[#F5D76A] hover:text-[#FFF3C2]"
+              aria-expanded={showOptions}
+              aria-controls="task-options-panel"
+              onClick={() => setShowOptions((prev) => !prev)}
+              className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
             >
-              <span>Review &amp; policy test controls</span>
-              {showTesting ? (
-                <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              )}
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Options</span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                  showOptions ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
             </button>
-            {showTesting && (
-              <div id="policy-test-controls" className="mt-3 space-y-2.5 border-t border-[#7A5200] pt-3">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#FFF3C2]">
-                  <input
-                    type="checkbox"
-                    checked={simulateFailure}
-                    onChange={(e) => setSimulateFailure(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#7A5200] accent-[#B78400]"
-                  />
-                  <span>Simulate tool failure (creates a reviewable checkpoint pause)</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#FFF3C2]">
-                  <input
-                    type="checkbox"
-                    checked={requestUnknownTool}
-                    onChange={(e) => setRequestUnknownTool(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#7A5200] accent-[#B78400]"
-                  />
-                  <span>
-                    Request unallowlisted tool (<code className="font-mono text-[#F5D76A]">shell_exec</code>) to verify deny-by-default block
-                  </span>
-                </label>
-              </div>
-            )}
-          </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-[#7A5200] pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs tabular-nums text-[#F5D76A]/90">
-              Active budgets: max {settings?.budgets.max_plan_steps ?? 4} steps &middot;{' '}
-              {settings?.budgets.max_tool_calls_per_run ?? 6} tool calls &middot;{' '}
-              {settings?.budgets.max_step_retries ?? 2} retries.
-              {task.trim() ? ' (Unsaved draft)' : ''}
-            </p>
-            <RectangleButtons
-              variant="generate-button"
-              mode="dark"
-              hue={0}
-              saturation={1.0}
-              brightness={1.0}
-              type="submit"
-              isLoading={submitting}
-              disabled={submitting}
-              label="Submit task"
-              loadingLabel="Submitting…"
-              wrapperClassName="w-full sm:w-auto"
-              className="w-full sm:w-auto"
-            />
+            <AnimatePresence initial={false}>
+              {showOptions && (
+                <motion.div
+                  id="task-options-panel"
+                  initial={shouldReduceMotion ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, height: 0 }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-6 px-2 pb-2 pt-4">
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      {/* Service & model */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="provider-select"
+                            className="text-[14px] font-medium text-[var(--cc-text)]"
+                          >
+                            AI service
+                          </label>
+                          {selectedProvider && (
+                            <span className="text-[12px] font-medium text-[var(--cc-text-secondary)]">
+                              {selectedProvider.configured ? 'Ready' : 'Needs setup'}
+                            </span>
+                          )}
+                        </div>
+                        <select
+                          id="provider-select"
+                          value={provider}
+                          onChange={(e) => {
+                            const next = e.target.value as ProviderChoice;
+                            setProvider(next);
+                            setSelectedModel(settings?.providers?.[next]?.default_model ?? '');
+                            if (error) setError(null);
+                          }}
+                          className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                        >
+                          <option value="gemini">Gemini</option>
+                          <option value="openai">OpenAI</option>
+                          <option value="groq">Groq</option>
+                          <option value="openrouter">OpenRouter</option>
+                        </select>
+
+                        {providerModels.length > 1 && (
+                          <div className="pt-2">
+                            <label
+                              htmlFor="model-select"
+                              className="block text-[13px] font-medium text-[var(--cc-text-secondary)]"
+                            >
+                              Model
+                            </label>
+                            <select
+                              id="model-select"
+                              value={
+                                selectedModel ||
+                                selectedProvider?.default_model ||
+                                providerModels[0]
+                              }
+                              onChange={(e) => {
+                                setSelectedModel(e.target.value);
+                                if (error) setError(null);
+                              }}
+                              className="mt-1 h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[13px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                            >
+                              {providerModels.map((m) => (
+                                <option key={m} value={m}>
+                                  {m}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        {selectedProvider && !selectedProvider.configured && (
+                          <p className="flex items-start gap-2 pt-1 text-[13px] text-[var(--cc-text-secondary)]">
+                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>{selectedProvider.reason}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Saved notes / memory */}
+                      <div className="space-y-2">
+                        <label
+                          htmlFor="memory-scope"
+                          className="block text-[14px] font-medium text-[var(--cc-text)]"
+                        >
+                          Notes folder
+                        </label>
+                        <input
+                          id="memory-scope"
+                          type="text"
+                          value={memoryScope}
+                          onChange={(e) => {
+                            setMemoryScope(e.target.value);
+                            if (error) setError(null);
+                          }}
+                          disabled={!memoryEnabled}
+                          className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] disabled:opacity-45 focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                        />
+                        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 pt-1 text-[13px] text-[var(--cc-text)]">
+                          <input
+                            type="checkbox"
+                            checked={memoryEnabled}
+                            onChange={(e) => setMemoryEnabled(e.target.checked)}
+                            className="h-4 w-4 rounded border-[var(--cc-border)] accent-[var(--cc-primary)]"
+                          />
+                          <span>Remember helpful notes for future tasks</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Safety test controls — preserved, tucked away cleanly */}
+                    <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-4">
+                      <p className="text-[13px] font-medium text-[var(--cc-text-secondary)]">
+                        Testing options
+                      </p>
+                      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[13px] text-[var(--cc-text)]">
+                        <input
+                          type="checkbox"
+                          checked={simulateFailure}
+                          onChange={(e) => setSimulateFailure(e.target.checked)}
+                          className="h-4 w-4 rounded border-[var(--cc-border)] accent-[var(--cc-primary)]"
+                        />
+                        <span>Test a paused task (asks you to review before continuing)</span>
+                      </label>
+                      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[13px] text-[var(--cc-text)]">
+                        <input
+                          type="checkbox"
+                          checked={requestUnknownTool}
+                          onChange={(e) => setRequestUnknownTool(e.target.checked)}
+                          className="h-4 w-4 rounded border-[var(--cc-border)] accent-[var(--cc-primary)]"
+                        />
+                        <span>Test blocking an unsafe action (checks safety limits)</span>
+                      </label>
+                    </div>
+
+                    {/* Preserved budget information as quiet plain text */}
+                    <p className="border-t border-[var(--cc-border-subtle)] pt-4 text-[12px] tabular-nums text-[var(--cc-text-secondary)]">
+                      Task limits: up to {settings?.budgets.max_plan_steps ?? 4} steps ·{' '}
+                      {settings?.budgets.max_tool_calls_per_run ?? 6} helper actions ·{' '}
+                      {settings?.budgets.max_step_retries ?? 2} retries
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </form>
-      </Card>
+      </section>
     </div>
   );
 }

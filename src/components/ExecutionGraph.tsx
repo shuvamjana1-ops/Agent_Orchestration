@@ -36,20 +36,20 @@ interface GraphNode {
 }
 
 const NODE_STYLE: Record<NodeStatus, string> = {
-  succeeded: 'border-emerald-400/60 bg-[#123326] text-[#FFF3C2]',
-  running: 'border-sky-400/70 bg-[#10293d] text-[#FFF3C2]',
-  warning: 'border-[#F5D76A] bg-[#5a3b00] text-[#FFF3C2]',
-  failed: 'border-rose-400/70 bg-[#3a161b] text-[#FFF3C2]',
-  pending: 'border-[#7A5200] bg-[#2B1D00] text-[#FFF3C2]/70',
-  skipped: 'border-[#7A5200]/70 bg-[#2B1D00]/70 text-[#F5D76A]/65',
+  succeeded: 'border-[var(--cc-success-border)] bg-[var(--cc-success-bg)] text-[var(--cc-success-text)]',
+  running: 'border-[var(--cc-info-border)] bg-[var(--cc-info-bg)] text-[var(--cc-info-text)]',
+  warning: 'border-[var(--cc-warning-border)] bg-[var(--cc-warning-bg)] text-[var(--cc-warning-text)]',
+  failed: 'border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]',
+  pending: 'border-[var(--cc-border)] bg-[var(--cc-surface-alt)] text-[var(--cc-text-muted)]',
+  skipped: 'border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)]/70 text-[var(--cc-text-secondary)]',
 };
 
-const BAR_COLOR: Record<ToolInvocation['status'], string> = {
-  succeeded: 'bg-gradient-to-r from-emerald-500 to-emerald-300',
-  deduplicated: 'bg-gradient-to-r from-sky-500 to-sky-300',
-  failed: 'bg-gradient-to-r from-rose-500 to-rose-300',
-  denied: 'bg-gradient-to-r from-rose-600 to-amber-400',
-  timeout: 'bg-gradient-to-r from-amber-500 to-rose-400',
+const BAR_GRADIENT: Record<ToolInvocation['status'], string> = {
+  succeeded: 'linear-gradient(90deg, var(--cc-bar-ok-a), var(--cc-bar-ok-b))',
+  deduplicated: 'linear-gradient(90deg, var(--cc-bar-dedup-a), var(--cc-bar-dedup-b))',
+  failed: 'linear-gradient(90deg, var(--cc-bar-fail-a), var(--cc-bar-fail-b))',
+  denied: 'linear-gradient(90deg, var(--cc-bar-deny-a), var(--cc-bar-deny-b))',
+  timeout: 'linear-gradient(90deg, var(--cc-bar-timeout-a), var(--cc-bar-timeout-b))',
 };
 
 const STATUS_LABEL: Record<NodeStatus, string> = {
@@ -62,21 +62,21 @@ const STATUS_LABEL: Record<NodeStatus, string> = {
 };
 
 function NodeIcon({ kind, status }: { kind: GraphNode['kind']; status: NodeStatus }) {
-  if (status === 'failed') return <XCircle className="h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />;
-  if (status === 'pending') return <Clock className="h-4 w-4 shrink-0 text-[#F5D76A]/60" aria-hidden="true" />;
+  if (status === 'failed') return <XCircle className="h-4 w-4 shrink-0 text-[var(--cc-error-icon)]" aria-hidden="true" />;
+  if (status === 'pending') return <Clock className="h-4 w-4 shrink-0 text-[var(--cc-text-secondary)]" aria-hidden="true" />;
   switch (kind) {
     case 'intake':
-      return <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />;
+      return <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--cc-success-icon)]" aria-hidden="true" />;
     case 'memory':
-      return <Database className="h-4 w-4 shrink-0 text-[#F5D76A]" aria-hidden="true" />;
+      return <Database className="h-4 w-4 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />;
     case 'plan':
-      return <Cpu className="h-4 w-4 shrink-0 text-[#F5D76A]" aria-hidden="true" />;
+      return <Cpu className="h-4 w-4 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />;
     case 'step':
-      return <Wrench className="h-4 w-4 shrink-0 text-[#F5D76A]" aria-hidden="true" />;
+      return <Wrench className="h-4 w-4 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />;
     case 'review':
-      return <UserCheck className="h-4 w-4 shrink-0 text-[#F5D76A]" aria-hidden="true" />;
+      return <UserCheck className="h-4 w-4 shrink-0 text-[var(--cc-warning-icon)]" aria-hidden="true" />;
     case 'final':
-      return <Flag className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />;
+      return <Flag className="h-4 w-4 shrink-0 text-[var(--cc-success-icon)]" aria-hidden="true" />;
   }
 }
 
@@ -206,16 +206,16 @@ function buildGraphModel(run: RunRecord, events: RunEvent[]) {
       id: 'task_execution',
       title: 'task_execution',
       role: 'Execution & structured tools',
-      accent: 'border-sky-400/35 bg-[#102433]/40',
-      badgeText: 'text-sky-200',
+      accent: 'border-[var(--cc-lane-exec-border)] bg-[var(--cc-lane-exec-bg)]',
+      badgeText: 'text-[var(--cc-lane-exec-text)]',
       nodes: stepNodes.filter((n) => n.actor === 'task_execution'),
     },
     {
       id: 'research_synthesis',
       title: 'research_synthesis',
       role: 'Search, context & synthesis',
-      accent: 'border-emerald-400/35 bg-[#11291f]/40',
-      badgeText: 'text-emerald-200',
+      accent: 'border-[var(--cc-lane-res-border)] bg-[var(--cc-lane-res-bg)]',
+      badgeText: 'text-[var(--cc-lane-res-text)]',
       nodes: stepNodes.filter((n) => n.actor === 'research_synthesis'),
     },
   ].filter((l) => l.nodes.length > 0);
@@ -340,13 +340,13 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
   const totalRealToolMs = run.tool_invocations.reduce((sum, t) => sum + (t.duration_ms ?? 0), 0);
 
   return (
-    <div className="space-y-4 rounded-xl border border-[#7A5200] bg-[#4A3200] p-4 sm:p-5">
+    <div className="cc-liquid-surface space-y-4 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-[#FFF3C2]">
+          <h3 className="text-sm font-semibold text-[var(--cc-text)]">
             Execution visualizer &amp; tool timeline
           </h3>
-          <p className="text-xs text-[#F5D76A]/85">
+          <p className="text-xs text-[var(--cc-text-secondary)]">
             Inspect parallel specialist delegation paths and per-tool execution durations.
           </p>
         </div>
@@ -354,7 +354,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
           <div
             role="group"
             aria-label="Visualizer display mode"
-            className="relative flex gap-1 rounded-xl border border-[#7A5200] bg-[#2B1D00] p-1"
+            className="relative flex gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] p-1 shadow-[var(--cc-inset-shadow)]"
           >
             {([
               ['both', 'Combined'],
@@ -369,10 +369,10 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                   aria-pressed={isCurrent}
                   onClick={() => setViewMode(key)}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-                  className={`relative rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D76A] ${
+                  className={`relative whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
                     isCurrent
-                      ? 'font-semibold text-[#2B1D00]'
-                      : 'text-[#FFF3C2] hover:text-[#F5D76A]'
+                      ? 'font-semibold text-[var(--cc-primary-text)]'
+                      : 'text-[var(--cc-text)] hover:text-[var(--cc-accent)]'
                   }`}
                 >
                   {isCurrent && (
@@ -384,7 +384,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                           ? { duration: 0 }
                           : { type: 'spring', stiffness: 340, damping: 26, mass: 0.85 }
                       }
-                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#E5B832] to-[#B78400]"
+                      className="cc-liquid-pill-active absolute inset-0 rounded-full"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -395,21 +395,20 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
         </LayoutGroup>
       </div>
 
-      {/* Section 1: Supervisor Intake → Parallel Delegation Lanes → Converge */}
       {(viewMode === 'both' || viewMode === 'dag') && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#F5D76A]/90">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--cc-text-secondary)]">
             <span className="inline-flex items-center gap-1">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" /> Done
+              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--cc-success-icon)]" aria-hidden="true" /> Done
             </span>
             <span className="inline-flex items-center gap-1">
-              <UserCheck className="h-3.5 w-3.5 text-[#F5D76A]" aria-hidden="true" /> Review / fallback
+              <UserCheck className="h-3.5 w-3.5 text-[var(--cc-warning-icon)]" aria-hidden="true" /> Review / fallback
             </span>
             <span className="inline-flex items-center gap-1">
-              <XCircle className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" /> Blocked / failed
+              <XCircle className="h-3.5 w-3.5 text-[var(--cc-error-icon)]" aria-hidden="true" /> Blocked / failed
             </span>
-            <span className="inline-flex items-center gap-1 font-medium text-[#FFF3C2]">
-              <GitFork className="h-3.5 w-3.5 text-[#F5D76A]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 font-medium text-[var(--cc-text)]">
+              <GitFork className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
               {isParallel
                 ? `Parallel delegation (${lanes.length} specialist lanes)`
                 : lanes.length === 1
@@ -418,7 +417,6 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
             </span>
           </div>
 
-          {/* Supervisor stages */}
           <div className="grid gap-2 sm:grid-cols-3">
             {supervisorNodes.map((node) => {
               const isSelected = active?.id === node.id;
@@ -428,9 +426,9 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedId(node.id)}
-                  className={`rounded-lg border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[#F5D76A]/70 ${
+                  className={`rounded-xl border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
                     NODE_STYLE[node.status]
-                  } ${isSelected ? 'ring-2 ring-[#F5D76A]' : 'hover:border-[#F5D76A]/80'}`}
+                  } ${isSelected ? 'ring-2 ring-[var(--cc-border-focus)]' : 'hover:border-[var(--cc-border-focus)]'}`}
                 >
                   <div className="flex items-center gap-2">
                     <NodeIcon kind={node.kind} status={node.status} />
@@ -442,19 +440,17 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
             })}
           </div>
 
-          {/* Branching fan-out connector */}
           {lanes.length > 0 && (
             <>
-              <div className="flex items-center justify-center gap-2 text-[11px] text-[#F5D76A]/80">
-                <span className="h-px flex-1 bg-[#7A5200]" />
-                <span className="inline-flex items-center gap-1 rounded border border-[#7A5200] bg-[#2B1D00] px-2 py-0.5 font-mono">
-                  <ArrowDown className="h-3 w-3" aria-hidden="true" />
+              <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--cc-text-secondary)]">
+                <span className="h-px flex-1 bg-[var(--cc-border-subtle)]" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-2.5 py-0.5 font-mono">
+                  <ArrowDown className="h-3 w-3 text-[var(--cc-accent)]" aria-hidden="true" />
                   {isParallel ? 'fan-out to parallel lanes' : 'delegate to lane'}
                 </span>
-                <span className="h-px flex-1 bg-[#7A5200]" />
+                <span className="h-px flex-1 bg-[var(--cc-border-subtle)]" />
               </div>
 
-              {/* Parallel specialist delegation lanes */}
               <div
                 className={`grid gap-3 ${isParallel ? 'md:grid-cols-2' : 'grid-cols-1'}`}
                 aria-label="Specialist delegation lanes"
@@ -469,7 +465,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                         <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                         {lane.title}
                       </span>
-                      <span className="text-[10px] text-[#FFF3C2]/70">{lane.role}</span>
+                      <span className="text-[10px] text-[var(--cc-text-muted)]">{lane.role}</span>
                     </div>
                     <div className="space-y-2">
                       {lane.nodes.map((node) => {
@@ -480,9 +476,9 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                             type="button"
                             aria-pressed={isSelected}
                             onClick={() => setSelectedId(node.id)}
-                            className={`w-full rounded-lg border px-3 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[#F5D76A]/70 ${
+                            className={`w-full rounded-xl border px-3 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
                               NODE_STYLE[node.status]
-                            } ${isSelected ? 'ring-2 ring-[#F5D76A]' : 'hover:border-[#F5D76A]/80'}`}
+                            } ${isSelected ? 'ring-2 ring-[var(--cc-border-focus)]' : 'hover:border-[var(--cc-border-focus)]'}`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="flex min-w-0 items-center gap-2">
@@ -490,7 +486,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                                 <span className="truncate text-xs font-semibold">{node.label}</span>
                               </span>
                               {typeof node.durationMs === 'number' && (
-                                <span className="shrink-0 font-mono text-[10px] text-[#F5D76A]">
+                                <span className="shrink-0 font-mono text-[10px] tabular-nums text-[var(--cc-accent)]">
                                   {node.durationMs} ms
                                 </span>
                               )}
@@ -506,14 +502,13 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
             </>
           )}
 
-          {/* Fan-in / Final outcome connector */}
-          <div className="flex items-center justify-center gap-2 text-[11px] text-[#F5D76A]/80">
-            <span className="h-px flex-1 bg-[#7A5200]" />
-            <span className="inline-flex items-center gap-1 rounded border border-[#7A5200] bg-[#2B1D00] px-2 py-0.5 font-mono">
-              <ArrowDown className="h-3 w-3" aria-hidden="true" />
+          <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--cc-text-secondary)]">
+            <span className="h-px flex-1 bg-[var(--cc-border-subtle)]" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-2.5 py-0.5 font-mono">
+              <ArrowDown className="h-3 w-3 text-[var(--cc-accent)]" aria-hidden="true" />
               {isParallel ? 'join & finalize' : 'finalize'}
             </span>
-            <span className="h-px flex-1 bg-[#7A5200]" />
+            <span className="h-px flex-1 bg-[var(--cc-border-subtle)]" />
           </div>
 
           <div
@@ -527,9 +522,9 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedId(node.id)}
-                  className={`rounded-lg border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[#F5D76A]/70 ${
+                  className={`rounded-xl border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
                     NODE_STYLE[node.status]
-                  } ${isSelected ? 'ring-2 ring-[#F5D76A]' : 'hover:border-[#F5D76A]/80'}`}
+                  } ${isSelected ? 'ring-2 ring-[var(--cc-border-focus)]' : 'hover:border-[var(--cc-border-focus)]'}`}
                 >
                   <div className="flex items-center gap-2">
                     <NodeIcon kind={node.kind} status={node.status} />
@@ -543,22 +538,21 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
         </div>
       )}
 
-      {/* Section 2: Tool Invocation Timeline (Gantt waterfall) */}
       {(viewMode === 'both' || viewMode === 'timeline') && (
-        <div className="space-y-2.5 rounded-xl border border-[#7A5200] bg-[#2B1D00] p-3.5">
+        <div className="space-y-2.5 rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FFF3C2]">
-              <Timer className="h-3.5 w-3.5 text-[#F5D76A]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--cc-text)]">
+              <Timer className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
               Tool invocation timeline
             </span>
-            <span className="font-mono text-[11px] text-[#F5D76A]/90">
+            <span className="font-mono text-[11px] tabular-nums text-[var(--cc-text-secondary)]">
               {run.tool_invocations.length} call{run.tool_invocations.length === 1 ? '' : 's'} &middot;{' '}
               {totalRealToolMs} ms total
             </span>
           </div>
 
           {timelineItems.items.length === 0 ? (
-            <p className="rounded-lg border border-[#7A5200]/60 bg-[#4A3200]/40 px-3 py-2 text-xs text-[#F5D76A]/85">
+            <p className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)]/60 px-3 py-2 text-xs text-[var(--cc-text-secondary)]">
               No tool invocations recorded yet. Once a specialist executes a tool, its latency bar and payload will appear here.
             </p>
           ) : (
@@ -574,35 +568,35 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedId(nodeId)}
-                      className={`w-full rounded-lg border p-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[#F5D76A]/70 ${
+                      className={`w-full rounded-xl border p-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
                         isSelected
-                          ? 'border-[#F5D76A] bg-[#4A3200]/80'
-                          : 'border-[#7A5200]/70 bg-[#4A3200]/35 hover:border-[#F5D76A]/70'
+                          ? 'border-[var(--cc-border-focus)] bg-[var(--cc-surface)]'
+                          : 'border-[var(--cc-border-subtle)] bg-[var(--cc-surface)]/60 hover:border-[var(--cc-border-focus)]'
                       }`}
                     >
                       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <span className="flex flex-wrap items-center gap-2">
-                          <code className="font-mono font-semibold text-[#FFF3C2]">
+                          <code className="font-mono font-semibold text-[var(--cc-text)]">
                             {inv.tool_name}
                           </code>
-                          <span className="font-mono text-[#F5D76A]/85">{inv.specialist}</span>
+                          <span className="font-mono text-[var(--cc-text-secondary)]">{inv.specialist}</span>
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium capitalize ${
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${
                               inv.status === 'succeeded'
-                                ? 'bg-emerald-500/20 text-emerald-200'
+                                ? 'bg-[var(--cc-success-bg)] text-[var(--cc-success-text)]'
                                 : inv.status === 'deduplicated'
-                                  ? 'bg-sky-500/20 text-sky-200'
-                                  : 'bg-rose-500/20 text-rose-200'
+                                  ? 'bg-[var(--cc-info-bg)] text-[var(--cc-info-text)]'
+                                  : 'bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]'
                             }`}
                           >
                             {inv.status}
                           </span>
                         </span>
-                        <span className="font-mono tabular-nums text-[#F5D76A]">
+                        <span className="font-mono tabular-nums text-[var(--cc-accent)]">
                           +{start}ms &rarr; {durationMs} ms
                         </span>
                       </div>
-                      <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#1d1300]">
+                      <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--cc-surface-track)]">
                         <motion.div
                           initial={shouldReduceMotion ? false : { scaleX: 0 }}
                           animate={{ scaleX: 1 }}
@@ -615,8 +609,9 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                             left: `${Math.min(leftPct, 94)}%`,
                             width: `${Math.min(widthPct, 100 - Math.min(leftPct, 94))}%`,
                             transformOrigin: 'left center',
+                            background: BAR_GRADIENT[inv.status],
                           }}
-                          className={`absolute top-0 h-full rounded-full ${BAR_COLOR[inv.status]}`}
+                          className="absolute top-0 h-full rounded-full"
                         />
                       </div>
                     </button>
@@ -628,37 +623,36 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
         </div>
       )}
 
-      {/* Selected stage / tool inspector */}
       {active && (
-        <div className="rounded-lg border border-[#7A5200] bg-[#2B1D00] p-3.5 text-xs">
+        <div className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#FFF3C2]">{active.label}</span>
-              <span className="font-mono text-[#F5D76A]">actor:{active.actor}</span>
+              <span className="font-semibold text-[var(--cc-text)]">{active.label}</span>
+              <span className="font-mono text-[var(--cc-accent)]">actor:{active.actor}</span>
               {active.toolName && (
-                <span className="font-mono text-[#F5D76A]">tool:{active.toolName}</span>
+                <span className="font-mono text-[var(--cc-accent)]">tool:{active.toolName}</span>
               )}
               {active.checkpointId && (
-                <span className="font-mono text-[#F5D76A]">ckpt:{active.checkpointId}</span>
+                <span className="font-mono text-[var(--cc-accent)]">ckpt:{active.checkpointId}</span>
               )}
               {active.errorCode && (
-                <span className="font-mono text-rose-300">err:{active.errorCode}</span>
+                <span className="font-mono text-[var(--cc-error-icon)]">err:{active.errorCode}</span>
               )}
               {typeof active.durationMs === 'number' && (
-                <span className="font-mono text-[#F5D76A]/85">{active.durationMs} ms</span>
+                <span className="font-mono tabular-nums text-[var(--cc-text-secondary)]">{active.durationMs} ms</span>
               )}
             </div>
-            <span className="font-medium text-[#F5D76A]">{STATUS_LABEL[active.status]}</span>
+            <span className="font-medium text-[var(--cc-accent)]">{STATUS_LABEL[active.status]}</span>
           </div>
           {active.inputSummary && (
             <div className="mt-2">
-              <p className="text-[11px] font-medium text-[#F5D76A]/90">Input</p>
-              <pre className="mt-0.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[#FFF3C2]/80">
+              <p className="text-[11px] font-medium text-[var(--cc-text-secondary)]">Input</p>
+              <pre className="mt-0.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--cc-text-muted)]">
                 {active.inputSummary}
               </pre>
             </div>
           )}
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[#FFF3C2]/90">
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--cc-text)]">
             {active.detail}
           </pre>
         </div>

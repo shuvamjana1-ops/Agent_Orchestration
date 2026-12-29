@@ -2,6 +2,7 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { AlertTriangle } from 'lucide-react';
 import type { RunStatus } from '../types';
 
 const STATUS_META: Record<
@@ -72,6 +73,12 @@ export function ErrorNotice({
     <Banner
       status="error"
       container="card"
+      icon={
+        <AlertTriangle
+          className="h-4 w-4 shrink-0 text-[var(--cc-error-icon)]"
+          aria-hidden="true"
+        />
+      }
       title={message}
       description={recovery}
       endContent={
@@ -79,7 +86,7 @@ export function ErrorNotice({
           <Button variant="secondary" size="sm" label="Retry" onClick={onRetry} />
         ) : undefined
       }
-      className="border border-rose-400/55"
+      className="border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]"
     />
   );
 }
@@ -89,18 +96,18 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
     <div
       role="status"
       aria-label="Loading items"
-      className="space-y-3 rounded-xl border border-[#7A5200] bg-[#4A3200] p-5"
+      className="cc-liquid-surface space-y-3 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] p-5"
     >
       {Array.from({ length: rows }).map((_, idx) => (
         <div
           key={idx}
-          className="flex flex-col gap-2.5 border-b border-[#7A5200]/60 pb-3 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-2.5 border-b border-[var(--cc-border-subtle)] pb-3 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-4 w-2/3 animate-pulse rounded bg-[#7A5200]/60" />
-            <div className="h-3 w-1/3 animate-pulse rounded bg-[#7A5200]/40" />
+            <div className="h-4 w-2/3 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
+            <div className="h-3 w-1/3 animate-pulse rounded-full bg-[var(--cc-skeleton-soft)]" />
           </div>
-          <div className="h-6 w-24 shrink-0 animate-pulse rounded-full bg-[#7A5200]/55" />
+          <div className="h-6 w-24 shrink-0 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
         </div>
       ))}
     </div>

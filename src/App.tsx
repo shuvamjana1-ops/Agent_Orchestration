@@ -5,16 +5,20 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import {
   Activity,
+  AlertTriangle,
   Database,
   Inbox,
   LogOut,
+  Moon,
   PlusCircle,
   Settings,
+  Sun,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import { api, setSessionExpiredHandler } from './api';
 import { auth, logOut } from './lib/firebase';
+import { useThemeMode, type ThemeMode } from './lib/theme';
 import { AuthGate, AuthLoadingScreen } from './components/AuthGate';
 import { BrandLogo } from './components/BrandLogo';
 import { MemoryView } from './components/MemoryView';
@@ -44,15 +48,47 @@ function BrandMark({ showLabel }: { showLabel: boolean }) {
           transition={{ duration: 0.16 }}
           className="min-w-0"
         >
-          <p className="truncate text-sm font-semibold tracking-tight text-[#FFF3C2]">
+          <p className="truncate text-sm font-semibold tracking-tight text-[var(--cc-text)]">
             Agent Orchestration
           </p>
-          <p className="truncate text-[11px] text-[#F5D76A]">
+          <p className="truncate text-[11px] text-[var(--cc-text-secondary)]">
             Supervised multi-agent system
           </p>
         </motion.div>
       )}
     </div>
+  );
+}
+
+function ThemeToggleButton({
+  theme,
+  onToggle,
+  compact,
+}: {
+  theme: ThemeMode;
+  onToggle: () => void;
+  compact?: boolean;
+}) {
+  const isDark = theme === 'dark';
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className={
+        compact
+          ? 'mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] text-[var(--cc-accent)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
+          : 'flex w-full items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-1.5 text-xs font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
+      }
+    >
+      {isDark ? (
+        <Sun className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
+      ) : (
+        <Moon className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
+      )}
+      {!compact && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
+    </button>
   );
 }
 
@@ -63,6 +99,8 @@ function SidebarContent({
   pendingReviews,
   user,
   onSignOut,
+  theme,
+  onToggleTheme,
 }: {
   tab: Tab;
   setTab: (tab: Tab) => void;
@@ -70,6 +108,8 @@ function SidebarContent({
   pendingReviews: number;
   user: User;
   onSignOut: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }) {
   const { open } = useSidebar();
 
@@ -90,13 +130,14 @@ function SidebarContent({
     const Icon = item.icon;
     const active = tab === item.id;
     return {
+      id: item.id,
       label: item.label,
       active,
       badge: item.badge,
       icon: (
         <Icon
           className={`h-5 w-5 shrink-0 ${
-            active ? 'text-[#2B1D00]' : 'text-[#F5D76A]'
+            active ? 'text-[var(--cc-primary-text)]' : 'text-[var(--cc-accent)]'
           }`}
           aria-hidden="true"
         />
@@ -122,7 +163,8 @@ function SidebarContent({
         </nav>
       </div>
 
-      <div className="space-y-2 border-t border-[#7A5200] pt-3">
+      <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-3">
+        <ThemeToggleButton theme={theme} onToggle={onToggleTheme} compact={!open} />
         {open ? (
           <motion.div
             initial={{ opacity: 0 }}
@@ -131,15 +173,15 @@ function SidebarContent({
             className="min-w-0 space-y-2 px-1"
           >
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[#FFF3C2]">{userLabel}</p>
-              <p className="truncate text-[11px] text-[#F5D76A]/85">{userSub}</p>
+              <p className="truncate text-xs font-medium text-[var(--cc-text)]">{userLabel}</p>
+              <p className="truncate text-[11px] text-[var(--cc-text-secondary)]">{userSub}</p>
             </div>
             <button
               type="button"
               onClick={onSignOut}
-              className="flex w-full items-center gap-2 rounded-lg border border-[#7A5200] bg-[#2B1D00] px-2.5 py-1.5 text-xs font-medium text-[#FFF3C2] transition-colors hover:border-[#F5D76A] hover:text-[#F5D76A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D76A]"
+              className="flex w-full items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-1.5 text-xs font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
               <span>Sign out</span>
             </button>
           </motion.div>
@@ -149,7 +191,7 @@ function SidebarContent({
             onClick={onSignOut}
             aria-label="Sign out"
             title={`Sign out (${userLabel})`}
-            className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-[#7A5200] bg-[#2B1D00] text-[#F5D76A] transition-colors hover:border-[#F5D76A] hover:text-[#FFF3C2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D76A]"
+            className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] text-[var(--cc-accent)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -171,17 +213,18 @@ function SidebarContent({
               ))}
             </nav>
           </div>
-          <div className="space-y-3 border-t border-[#7A5200] pt-4 text-xs text-[#F5D76A]">
+          <div className="space-y-3 border-t border-[var(--cc-border-subtle)] pt-4 text-xs text-[var(--cc-text-secondary)]">
+            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
             <div className="min-w-0">
-              <p className="truncate font-medium text-[#FFF3C2]">{userLabel}</p>
-              <p className="truncate text-[#F5D76A]/85">{userSub}</p>
+              <p className="truncate font-medium text-[var(--cc-text)]">{userLabel}</p>
+              <p className="truncate text-[var(--cc-text-secondary)]">{userSub}</p>
             </div>
             <button
               type="button"
               onClick={onSignOut}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 text-xs font-medium text-[#FFF3C2] hover:border-[#F5D76A] hover:text-[#F5D76A]"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-2 text-xs font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)]"
             >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
               <span>Sign out</span>
             </button>
           </div>
@@ -192,6 +235,7 @@ function SidebarContent({
 }
 
 export default function App() {
+  const { theme, toggleTheme } = useThemeMode();
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -306,17 +350,24 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthGate sessionExpired={sessionExpired} offline={offline} />;
+    return (
+      <AuthGate
+        sessionExpired={sessionExpired}
+        offline={offline}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    );
   }
 
   return (
     <div
       data-astryx-theme="neutral"
-      className="flex min-h-screen flex-col bg-[#2B1D00] text-[#FFF3C2] md:flex-row"
+      className="cc-liquid-canvas flex min-h-screen flex-col text-[var(--cc-text)] md:flex-row"
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[200] focus:rounded-lg focus:bg-[#B78400] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#2B1D00]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[200] focus:rounded-full focus:bg-[var(--cc-primary)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--cc-primary-text)]"
       >
         Skip to main content
       </a>
@@ -329,6 +380,8 @@ export default function App() {
           pendingReviews={pendingReviews}
           user={user}
           onSignOut={() => void handleSignOut()}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
       </Sidebar>
 
@@ -341,7 +394,7 @@ export default function App() {
             <Banner
               status="warning"
               container="card"
-              icon={<WifiOff className="h-4 w-4" aria-hidden="true" />}
+              icon={<WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />}
               title="You are offline"
               description="Changes cannot be saved while disconnected. Reconnect to the internet to resume syncing your runs and memory."
             />
@@ -351,7 +404,7 @@ export default function App() {
             <Banner
               status="success"
               container="card"
-              icon={<Wifi className="h-4 w-4" aria-hidden="true" />}
+              icon={<Wifi className="h-4 w-4 shrink-0" aria-hidden="true" />}
               title="Back online — reconnecting"
               description="Refreshing your workspace status and pending review items."
             />
@@ -361,6 +414,7 @@ export default function App() {
             <Banner
               status="warning"
               container="card"
+              icon={<AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />}
               title="Connection issue"
               description={metaError}
               endContent={
@@ -377,13 +431,21 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={tab}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
+              initial={
+                shouldReduceMotion
+                  ? false
+                  : { opacity: 0, y: 12, scale: 0.992, filter: 'blur(6px)' }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+              exit={
+                shouldReduceMotion
+                  ? undefined
+                  : { opacity: 0, y: -8, scale: 0.994, filter: 'blur(4px)' }
+              }
               transition={
                 shouldReduceMotion
                   ? { duration: 0 }
-                  : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                  : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
               }
             >
               {tab === 'new' && (

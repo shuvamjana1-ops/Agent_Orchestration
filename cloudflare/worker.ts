@@ -24,25 +24,51 @@ const RESPONSE_SECURITY_HEADERS: Record<string, string> = {
   'X-Frame-Options': 'DENY',
 };
 
+const PUBLIC_API_PATHS = new Set([
+  '/api/health',
+  '/api/health/live',
+  '/api/health/ready',
+  '/api/settings',
+]);
+
 function isPrivateOrLoopbackHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
+    !host ||
     host === 'localhost' ||
     host === '127.0.0.1' ||
     host === '0.0.0.0' ||
     host === '::1' ||
+    host === '::' ||
     host.endsWith('.local') ||
-    host.endsWith('.internal')
+    host.endsWith('.internal') ||
+    host === 'metadata.google.internal'
   ) {
     return true;
   }
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  const v4MappedDotted = host.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  const candidate = v4MappedDotted ? v4MappedDotted[1] : host;
+  const ipv4 = candidate.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {
     const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (a === 10 || a === 127) return true;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
     if (a === 169 && b === 254) return true;
     if (a === 192 && b === 168) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a >= 224) return true;
+  }
+  if (host.includes(':')) {
+    if (
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('fe80') ||
+      host.startsWith('ff') ||
+      host.startsWith('::ffff:') ||
+      host.startsWith('64:ff9b:')
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -114,14 +140,16 @@ export async function proxyApiRequest(
     return jsonError(resolved.status, resolved.code, resolved.message);
   }
 
+  const incomingUrl = new URL(request.url);
+  const isPublicPath = PUBLIC_API_PATHS.has(incomingUrl.pathname);
+
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  const serverToken = (env.API_BEARER_TOKEN ?? '').trim();
-  if (!headers.has('authorization') && serverToken) {
-    headers.set('Authorization', `Bearer ${serverToken}`);
+  if (!isPublicPath && !headers.has('authorization')) {
+    return jsonError(401, 'unauthorized', 'Missing Authorization bearer token.');
   }
   if (!headers.has('x-request-id')) {
     headers.set('X-Request-ID', crypto.randomUUID());
@@ -142,6 +170,8 @@ export async function proxyApiRequest(
 
   const outHeaders = new Headers(upstreamResponse.headers);
   outHeaders.delete('set-cookie');
+  outHeaders.set('Cache-Control', 'private, no-store');
+  outHeaders.set('Vary', 'Authorization');
   for (const [k, v] of Object.entries(RESPONSE_SECURITY_HEADERS)) {
     outHeaders.set(k, v);
   }

@@ -194,6 +194,11 @@ test('url_fetch validation enforces HTTPS and blocks loopback, private, and meta
   assert.equal(validateSafeHttpsUrl('https://169.254.169.254/latest/meta-data').ok, false);
   assert.equal(validateSafeHttpsUrl('https://10.0.0.5/internal').ok, false);
   assert.equal(isPrivateOrLoopbackIp('::ffff:127.0.0.1'), true);
+  assert.equal(isPrivateOrLoopbackIp('::ffff:7f00:1'), true);
+  assert.equal(isPrivateOrLoopbackIp('::ffff:a9fe:a9fe'), true);
+  assert.equal(isPrivateOrLoopbackIp('64:ff9b::127.0.0.1'), true);
+  assert.equal(isPrivateOrLoopbackIp('fe80::1'), true);
+  assert.equal(isPrivateOrLoopbackIp('100.64.0.1'), true);
   assert.equal(isPrivateOrLoopbackIp('192.168.1.10'), true);
   assert.equal(isPrivateOrLoopbackIp('93.184.216.34'), false);
   assert.equal(

@@ -35,19 +35,30 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def attach_security_and_correlation(request: Request, call_next):
-        corr_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        raw_corr = (request.headers.get("X-Request-ID") or "").strip()
+        corr_id = (
+            raw_corr
+            if 1 <= len(raw_corr) <= 64 and all(ch.isalnum() or ch in "-_" for ch in raw_corr)
+            else str(uuid.uuid4())
+        )
         response = await call_next(request)
         response.headers["X-Request-ID"] = corr_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["Vary"] = "Authorization"
+        if settings.app_env == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
     @app.exception_handler(Exception)
-    async def safe_unhandled_error(_request: Request, exc: Exception):
+    async def safe_unhandled_error(_request: Request, _exc: Exception):
         return JSONResponse(
             status_code=500,
-            content={"code": "internal_error", "message": f"Unexpected server error ({type(exc).__name__})."},
+            content={"code": "internal_error", "message": "Unexpected server error. Please try again later."},
         )
 
     app.include_router(health.router)

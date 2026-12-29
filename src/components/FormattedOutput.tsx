@@ -7,7 +7,7 @@ function renderCode(text: string, keyPrefix: string): ReactNode[] {
       return (
         <code
           key={`${keyPrefix}-c-${i}`}
-          className="rounded bg-[#2B1D00] px-1.5 py-0.5 font-mono text-[12px] text-[#F5D76A]"
+          className="rounded bg-[var(--cc-surface-alt)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--cc-accent)]"
         >
           {segment.slice(1, -1)}
         </code>
@@ -22,7 +22,7 @@ function renderInline(line: string): ReactNode[] {
   return tokens.flatMap((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={`b-${idx}`} className="font-semibold text-[#FFF3C2]">
+        <strong key={`b-${idx}`} className="font-semibold text-[var(--cc-text)]">
           {renderCode(part.slice(2, -2), `b-${idx}`)}
         </strong>
       );
@@ -43,7 +43,7 @@ export function FormattedOutput({ text }: { text: string }) {
   const flushList = (key: string) => {
     if (listItems.length > 0) {
       blocks.push(
-        <ul key={key} className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#FFF3C2]">
+        <ul key={key} className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--cc-text)]">
           {listItems}
         </ul>,
       );
@@ -62,7 +62,7 @@ export function FormattedOutput({ text }: { text: string }) {
       flushList(`ul-${idx}`);
       const content = line.replace(/^#{2,3}\s+/, '');
       blocks.push(
-        <h3 key={`h-${idx}`} className="pt-2 text-sm font-semibold text-[#F5D76A] first:pt-0">
+        <h3 key={`h-${idx}`} className="pt-2 text-sm font-semibold text-[var(--cc-accent)] first:pt-0">
           {renderInline(content)}
         </h3>,
       );
@@ -80,7 +80,7 @@ export function FormattedOutput({ text }: { text: string }) {
 
     flushList(`ul-${idx}`);
     blocks.push(
-      <p key={`p-${idx}`} className="break-words text-sm leading-relaxed text-[#FFF3C2]">
+      <p key={`p-${idx}`} className="break-words text-sm leading-relaxed text-[var(--cc-text)]">
         {renderInline(line)}
       </p>,
     );

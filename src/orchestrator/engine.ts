@@ -497,11 +497,27 @@ export function isPrivateOrLoopbackIp(ipOrHost: string): boolean {
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
     if (a >= 224) return true;
     return false;
   }
   if (host.includes(':')) {
-    if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80') || host.startsWith('ff')) {
+    // Reject all IPv4-mapped (hex or dotted), NAT64, ULA, link-local, multicast, and loopback-equivalent IPv6 forms
+    if (
+      host.startsWith('::ffff:') ||
+      host.startsWith('::') ||
+      host.startsWith('64:ff9b:') ||
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('fe8') ||
+      host.startsWith('fe9') ||
+      host.startsWith('fea') ||
+      host.startsWith('feb') ||
+      host.startsWith('ff') ||
+      host.startsWith('2001:db8:') ||
+      host.startsWith('2002:') ||
+      host.startsWith('100::')
+    ) {
       return true;
     }
   }

@@ -20,40 +20,40 @@ export function SettingsView({
   return (
     <div className="space-y-5">
       <div>
-        <Heading level={1} className="text-2xl font-semibold tracking-tight text-[#FFF3C2]">
+        <Heading level={1} className="text-2xl font-semibold tracking-tight text-[var(--cc-text)]">
           Settings
         </Heading>
-        <Text color="secondary" className="mt-1 block text-sm text-[#F5D76A]">
+        <Text color="secondary" className="mt-1 block text-sm text-[var(--cc-text-secondary)]">
           Provider availability, allowlisted tools, and enforced run budgets. API keys are configured strictly via server environment variables outside the UI.
         </Text>
       </div>
 
-      <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
-        <Heading level={2} className="text-sm font-semibold text-[#FFF3C2]">
+      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
           Runtime &amp; dependency status
         </Heading>
-        <Text color="secondary" className="mt-1 block text-xs text-[#F5D76A]/90">
+        <Text color="secondary" className="mt-1 block text-xs text-[var(--cc-text-secondary)]">
           {settings.runtime_label}
         </Text>
-        <div className="mt-3 divide-y divide-[#7A5200]/70">
+        <div className="mt-3 divide-y divide-[var(--cc-border-subtle)]">
           {Object.entries(health?.dependencies ?? {}).map(([dep, info]) => (
             <div key={dep} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-              <span className="font-mono text-xs font-medium text-[#F5D76A]">{dep}</span>
-              <span className="text-xs text-[#FFF3C2]/90">{info.detail}</span>
+              <span className="font-mono text-xs font-medium text-[var(--cc-accent)]">{dep}</span>
+              <span className="text-xs text-[var(--cc-text-muted)]">{info.detail}</span>
             </div>
           ))}
         </div>
       </Card>
 
-      <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
-        <Heading level={2} className="text-sm font-semibold text-[#FFF3C2]">
+      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
           Model providers
         </Heading>
-        <div className="mt-3 divide-y divide-[#7A5200]/70">
+        <div className="mt-3 divide-y divide-[var(--cc-border-subtle)]">
           {Object.entries(settings.providers).map(([name, info]) => (
             <div key={name} className="flex flex-wrap items-start justify-between gap-2 py-3">
               <div>
-                <p className="text-sm font-medium text-[#FFF3C2]">
+                <p className="text-sm font-medium text-[var(--cc-text)]">
                   <span>
                     {name === 'openai'
                       ? 'OpenAI'
@@ -65,16 +65,16 @@ export function SettingsView({
                             ? 'OpenRouter'
                             : name}
                   </span>{' '}
-                  <span className="font-mono text-xs font-normal text-[#F5D76A]">
+                  <span className="font-mono text-xs font-normal text-[var(--cc-accent)]">
                     ({info.default_model})
                   </span>
                 </p>
                 {info.models && info.models.length > 1 && (
-                  <p className="mt-0.5 font-mono text-[11px] text-[#FFF3C2]/75">
+                  <p className="mt-0.5 font-mono text-[11px] text-[var(--cc-text-muted)]">
                     Models: {info.models.join(', ')}
                   </p>
                 )}
-                {info.reason && <p className="mt-0.5 text-xs text-[#F5D76A]/85">{info.reason}</p>}
+                {info.reason && <p className="mt-0.5 text-xs text-[var(--cc-text-secondary)]">{info.reason}</p>}
               </div>
               <Badge
                 variant={info.configured ? 'green' : 'yellow'}
@@ -91,32 +91,32 @@ export function SettingsView({
         </div>
       </Card>
 
-      <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
-        <Heading level={2} className="text-sm font-semibold text-[#FFF3C2]">
+      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
           Allowlisted low-risk tools
         </Heading>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {settings.tools.map((tool) => (
-            <div key={tool.name} className="rounded-lg border border-[#7A5200] bg-[#2B1D00] p-3">
+            <div key={tool.name} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3">
               <div className="flex items-center justify-between gap-2">
-                <code className="font-mono text-xs font-semibold text-[#F5D76A]">{tool.name}</code>
-                <span className="text-xs capitalize text-[#F5D76A]/80">{tool.risk_level} risk</span>
+                <code className="font-mono text-xs font-semibold text-[var(--cc-accent)]">{tool.name}</code>
+                <span className="text-xs capitalize text-[var(--cc-text-secondary)]">{tool.risk_level} risk</span>
               </div>
-              <p className="mt-1.5 text-xs text-[#FFF3C2]/85">{tool.description}</p>
+              <p className="mt-1.5 text-xs text-[var(--cc-text-muted)]">{tool.description}</p>
             </div>
           ))}
         </div>
       </Card>
 
-      <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
-        <Heading level={2} className="text-sm font-semibold text-[#FFF3C2]">
+      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
           Enforced run budgets
         </Heading>
         <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {Object.entries(settings.budgets).map(([key, val]) => (
-            <div key={key} className="rounded-lg border border-[#7A5200] bg-[#2B1D00] p-3">
-              <dt className="font-mono text-[11px] text-[#F5D76A]">{key}</dt>
-              <dd className="mt-0.5 text-base font-semibold tabular-nums text-[#FFF3C2]">{val}</dd>
+            <div key={key} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3">
+              <dt className="font-mono text-[11px] text-[var(--cc-accent)]">{key}</dt>
+              <dd className="mt-0.5 text-base font-semibold tabular-nums text-[var(--cc-text)]">{val}</dd>
             </div>
           ))}
         </dl>

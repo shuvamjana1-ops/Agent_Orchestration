@@ -14,11 +14,27 @@ export const createPool = () => {
       password: process.env['SQL_PASSWORD'],
       database: process.env['SQL_DB_NAME'],
       max: 10,
+      idleTimeoutMillis: 15000,
       connectionTimeoutMillis: 15000,
+      statement_timeout: 15000,
+      query_timeout: 15000,
     });
 
     global._postgresPool.on('error', (err) => {
-      console.error('Unexpected error on idle SQL pool client:', err);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      const msg = err instanceof Error ? err.message : 'unknown error';
+      if (
+        code === '57P01' ||
+        code === 'ECONNRESET' ||
+        msg.includes('Connection terminated unexpectedly')
+      ) {
+        console.warn(`Idle SQL pool connection closed (${code || 'terminated'}). Pool will open a new connection on the next request.`);
+        return;
+      }
+      console.error(`Unexpected error on idle SQL pool client${code ? ` [${code}]` : ''}: ${msg}`);
     });
   }
   return global._postgresPool;

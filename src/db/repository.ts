@@ -16,7 +16,12 @@ import type {
 } from '../types.ts';
 
 function wrapDbError(context: string, error: unknown): never {
-  console.error(`Database error (${context}):`, error);
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const summary = error instanceof Error ? error.message : 'unknown error';
+  console.error(`Database error (${context})${code ? ` [${code}]` : ''}: ${summary.slice(0, 200)}`);
   throw new Error('Unable to complete database request right now. Please try again.', {
     cause: error,
   });
@@ -39,13 +44,17 @@ export async function dbHasUserData(userId: number): Promise<boolean> {
   }
 }
 
-export async function dbListRuns(userId: number): Promise<RunRecord[]> {
+export async function dbListRuns(userId: number, limit = 50, offset = 0): Promise<RunRecord[]> {
   try {
+    const safeLimit = Math.min(100, Math.max(1, limit));
+    const safeOffset = Math.max(0, offset);
     const rows = await db
       .select()
       .from(runsTable)
       .where(eq(runsTable.userId, userId))
-      .orderBy(desc(runsTable.createdAt));
+      .orderBy(desc(runsTable.createdAt))
+      .limit(safeLimit)
+      .offset(safeOffset);
     return rows
       .map((r) => r.payload as unknown as RunRecord)
       .filter((r): r is RunRecord => Boolean(r && r.id));
@@ -118,13 +127,15 @@ export async function dbUpsertRun(userId: number, run: RunRecord): Promise<void>
   }
 }
 
-export async function dbListEvents(userId: number, runId: string): Promise<RunEvent[]> {
+export async function dbListEvents(userId: number, runId: string, limit = 500): Promise<RunEvent[]> {
   try {
+    const safeLimit = Math.min(1000, Math.max(1, limit));
     const rows = await db
       .select()
       .from(runEventsTable)
       .where(and(eq(runEventsTable.userId, userId), eq(runEventsTable.runId, runId)))
-      .orderBy(runEventsTable.sequence);
+      .orderBy(runEventsTable.sequence)
+      .limit(safeLimit);
     return rows.map((r) => r.payload as unknown as RunEvent);
   } catch (error) {
     wrapDbError('list run events', error);
@@ -149,8 +160,15 @@ export async function dbInsertEvent(userId: number, runId: string, event: RunEve
   }
 }
 
-export async function dbListReviews(userId: number, state = 'all'): Promise<ReviewItem[]> {
+export async function dbListReviews(
+  userId: number,
+  state = 'all',
+  limit = 50,
+  offset = 0,
+): Promise<ReviewItem[]> {
   try {
+    const safeLimit = Math.min(100, Math.max(1, limit));
+    const safeOffset = Math.max(0, offset);
     const condition =
       state !== 'all'
         ? and(eq(reviewsTable.userId, userId), eq(reviewsTable.state, state))
@@ -159,7 +177,9 @@ export async function dbListReviews(userId: number, state = 'all'): Promise<Revi
       .select()
       .from(reviewsTable)
       .where(condition)
-      .orderBy(desc(reviewsTable.createdAt));
+      .orderBy(desc(reviewsTable.createdAt))
+      .limit(safeLimit)
+      .offset(safeOffset);
     return rows.map((r) => r.payload as unknown as ReviewItem);
   } catch (error) {
     wrapDbError('list reviews', error);
@@ -224,8 +244,10 @@ export async function dbListMemory(
   ownerUid: string,
   scope = 'all',
   q = '',
+  limit = 100,
 ): Promise<MemoryItem[]> {
   try {
+    const safeLimit = Math.min(200, Math.max(1, limit));
     const condition =
       scope !== 'all'
         ? and(
@@ -238,18 +260,23 @@ export async function dbListMemory(
       .select()
       .from(memoryTable)
       .where(condition)
-      .orderBy(desc(memoryTable.createdAt));
+      .orderBy(desc(memoryTable.createdAt))
+      .limit(safeLimit);
     const mapped = rows.map((r) => mapMemoryRow(r, ownerUid));
-    const term = q.trim().toLowerCase();
+    const term = q.trim().slice(0, 200).toLowerCase();
     return term ? mapped.filter((m) => m.content.toLowerCase().includes(term)) : mapped;
   } catch (error) {
     wrapDbError('list memory', error);
   }
 }
 
-export async function dbInsertMemory(userId: number, item: MemoryItem): Promise<void> {
+export async function dbInsertMemory(
+  userId: number,
+  item: MemoryItem,
+  opts: { ignoreConflict?: boolean } = {},
+): Promise<void> {
   try {
-    await db
+    const inserted = await db
       .insert(memoryTable)
       .values({
         id: item.id,
@@ -262,7 +289,11 @@ export async function dbInsertMemory(userId: number, item: MemoryItem): Promise<
         deletedAt: item.deleted_at ? new Date(item.deleted_at) : null,
         createdAt: new Date(item.created_at),
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: memoryTable.id });
+    if (!opts.ignoreConflict && inserted.length === 0) {
+      throw new Error('Memory record ID conflict.');
+    }
   } catch (error) {
     wrapDbError('insert memory', error);
   }
@@ -310,8 +341,10 @@ export async function dbListDocuments(
   userId: number,
   ownerUid: string,
   scope = 'all',
+  limit = 100,
 ): Promise<KnowledgeDoc[]> {
   try {
+    const safeLimit = Math.min(200, Math.max(1, limit));
     const condition =
       scope !== 'all'
         ? and(eq(documentsTable.userId, userId), eq(documentsTable.scope, scope))
@@ -320,7 +353,8 @@ export async function dbListDocuments(
       .select()
       .from(documentsTable)
       .where(condition)
-      .orderBy(desc(documentsTable.createdAt));
+      .orderBy(desc(documentsTable.createdAt))
+      .limit(safeLimit);
     return rows.map((r) => ({
       id: r.id,
       owner_id: ownerUid,
@@ -334,9 +368,13 @@ export async function dbListDocuments(
   }
 }
 
-export async function dbInsertDocument(userId: number, doc: KnowledgeDoc): Promise<void> {
+export async function dbInsertDocument(
+  userId: number,
+  doc: KnowledgeDoc,
+  opts: { ignoreConflict?: boolean } = {},
+): Promise<void> {
   try {
-    await db
+    const inserted = await db
       .insert(documentsTable)
       .values({
         id: doc.id,
@@ -346,7 +384,11 @@ export async function dbInsertDocument(userId: number, doc: KnowledgeDoc): Promi
         content: doc.content,
         createdAt: new Date(doc.created_at),
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: documentsTable.id });
+    if (!opts.ignoreConflict && inserted.length === 0) {
+      throw new Error('Document record ID conflict.');
+    }
   } catch (error) {
     wrapDbError('insert document', error);
   }

@@ -7,6 +7,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import {
+  AlertTriangle,
   Check,
   Inbox,
   Pencil,
@@ -91,10 +92,10 @@ export function ReviewInboxView({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Heading level={1} className="text-2xl font-semibold tracking-tight text-[#FFF3C2]">
+          <Heading level={1} className="text-2xl font-semibold tracking-tight text-[var(--cc-text)]">
             Review inbox
           </Heading>
-          <Text color="secondary" className="mt-1 block text-sm text-[#F5D76A]">
+          <Text color="secondary" className="mt-1 block text-sm text-[var(--cc-text-secondary)]">
             Inspect why a run paused, review checkpoint context, and choose approve, edit, retry, or reject to resume safely.
           </Text>
         </div>
@@ -102,7 +103,7 @@ export function ReviewInboxView({
           <div
             role="group"
             aria-label="Filter reviews by state"
-            className="relative flex gap-1 rounded-xl border border-[#7A5200] bg-[#4A3200] p-1 shadow-[inset_0_1px_4px_rgba(0,0,0,0.35)]"
+            className="relative flex gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] p-1 shadow-[var(--cc-inset-shadow)]"
           >
             {(['pending', 'decided', 'all'] as const).map((st) => {
               const active = filter === st;
@@ -113,10 +114,10 @@ export function ReviewInboxView({
                   aria-pressed={active}
                   onClick={() => setFilter(st)}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-                  className={`relative rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D76A] ${
+                  className={`relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium capitalize transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
                     active
-                      ? 'font-semibold text-[#2B1D00]'
-                      : 'text-[#FFF3C2] hover:text-[#F5D76A]'
+                      ? 'font-semibold text-[var(--cc-primary-text)]'
+                      : 'text-[var(--cc-text)] hover:text-[var(--cc-accent)]'
                   }`}
                 >
                   {active && (
@@ -128,7 +129,7 @@ export function ReviewInboxView({
                           ? { duration: 0 }
                           : { type: 'spring', stiffness: 320, damping: 24, mass: 0.85 }
                       }
-                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#E5B832] via-[#C99610] to-[#B78400] shadow-[0_2px_12px_rgba(229,184,50,0.38),inset_0_1px_0_rgba(255,243,194,0.45)]"
+                      className="cc-liquid-pill-active absolute inset-0 rounded-full"
                     />
                   )}
                   <span className="relative z-10">{st}</span>
@@ -153,9 +154,9 @@ export function ReviewInboxView({
       {loading ? (
         <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
-        <Card padding={6} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
+        <Card padding={6} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
           <EmptyState
-            icon={<Inbox className="h-8 w-8 text-[#F5D76A]" aria-hidden="true" />}
+            icon={<Inbox className="h-8 w-8 text-[var(--cc-accent)]" aria-hidden="true" />}
             title={filter === 'pending' ? 'All caught up' : 'No matching reviews'}
             description={`No ${filter === 'all' ? '' : `${filter} `}review items right now.`}
           />
@@ -166,17 +167,16 @@ export function ReviewInboxView({
             <Card
               key={item.id}
               padding={5}
-              className="space-y-4 rounded-xl border border-[#7A5200] bg-[#4A3200]"
+              className="cc-liquid-surface space-y-4 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]"
             >
-              {/* Header row: state & linked run */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#F5D76A]">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--cc-text-secondary)]">
                   <Badge variant="neutral" label={item.reason_code} />
                   <span>&middot;</span>
                   <button
                     type="button"
                     onClick={() => onOpenRun(item.run_id)}
-                    className="font-mono text-[#F5D76A] underline decoration-[#F5D76A]/50 hover:text-[#FFF3C2]"
+                    className="font-mono text-[var(--cc-accent)] underline decoration-[var(--cc-accent)]/55 hover:text-[var(--cc-text)]"
                   >
                     run:{item.run_id}
                   </button>
@@ -187,39 +187,48 @@ export function ReviewInboxView({
                 />
               </div>
 
-              {/* Explicit "Why this run paused" callout */}
               <Banner
                 status={item.non_overridable ? 'error' : 'warning'}
                 container="section"
-                icon={item.non_overridable ? <ShieldAlert className="h-4 w-4" aria-hidden="true" /> : undefined}
+                icon={
+                  item.non_overridable ? (
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--cc-error-icon)]" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  )
+                }
                 title={item.non_overridable ? 'Policy block (non-overridable)' : 'Why this run paused'}
                 description={
                   item.non_overridable
                     ? `${item.pause_reason} Tool allowlist policy cannot be bypassed — only Reject is allowed.`
                     : item.pause_reason
                 }
+                className={
+                  item.non_overridable
+                    ? 'border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]'
+                    : undefined
+                }
               />
 
-              {/* Structured context summary */}
-              <dl className="grid gap-3 rounded-lg border border-[#7A5200] bg-[#2B1D00] p-4 text-sm sm:grid-cols-2">
+              <dl className="grid gap-3 rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4 text-sm sm:grid-cols-2">
                 <div>
-                  <dt className="text-xs font-medium text-[#F5D76A]">
+                  <dt className="text-xs font-medium text-[var(--cc-accent)]">
                     Task context
                   </dt>
-                  <dd className="mt-1 text-[#FFF3C2]">{item.context_summary}</dd>
+                  <dd className="mt-1 text-[var(--cc-text)]">{item.context_summary}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-[#F5D76A]">
+                  <dt className="text-xs font-medium text-[var(--cc-accent)]">
                     Proposed next step
                   </dt>
-                  <dd className="mt-1 text-[#FFF3C2]">{item.proposed_action}</dd>
+                  <dd className="mt-1 text-[var(--cc-text)]">{item.proposed_action}</dd>
                 </div>
                 {Boolean(item.evidence?.checkpoint_id) && (
                   <div className="sm:col-span-2">
-                    <dt className="text-xs font-medium text-[#F5D76A]">
+                    <dt className="text-xs font-medium text-[var(--cc-accent)]">
                       Checkpoint evidence
                     </dt>
-                    <dd className="mt-1 font-mono text-xs text-[#FFF3C2]/85">
+                    <dd className="mt-1 font-mono text-xs text-[var(--cc-text-muted)]">
                       checkpoint:{String(item.evidence.checkpoint_id)}
                       {item.evidence.thread_id ? ` · thread:${String(item.evidence.thread_id)}` : ''}
                       {typeof item.evidence.retry_count === 'number' ? ` · retries:${item.evidence.retry_count}` : ''}
@@ -236,10 +245,10 @@ export function ReviewInboxView({
                   description={item.reviewer_note ? `Reviewer note: "${item.reviewer_note}"` : undefined}
                 />
               ) : (
-                <div className="space-y-3 border-t border-[#7A5200] pt-4">
+                <div className="space-y-3 border-t border-[var(--cc-border-subtle)] pt-4">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label htmlFor={`note-${item.id}`} className="block text-xs font-medium text-[#F5D76A]">
+                      <label htmlFor={`note-${item.id}`} className="block text-xs font-medium text-[var(--cc-text-secondary)]">
                         Reviewer note (optional)
                       </label>
                       <input
@@ -248,12 +257,12 @@ export function ReviewInboxView({
                         value={notes[item.id] ?? ''}
                         onChange={(e) => setNotes((m) => ({ ...m, [item.id]: e.target.value }))}
                         placeholder="Explain why you approved, edited, retried, or rejected…"
-                        className="mt-1 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-2 text-sm text-[var(--cc-text)] placeholder:text-[var(--cc-placeholder)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
                       />
                     </div>
                     {item.allowed_actions.includes('edit') && (
                       <div>
-                        <label htmlFor={`edit-${item.id}`} className="block text-xs font-medium text-[#F5D76A]">
+                        <label htmlFor={`edit-${item.id}`} className="block text-xs font-medium text-[var(--cc-text-secondary)]">
                           Edited instructions (required for Edit)
                         </label>
                         <input
@@ -262,13 +271,12 @@ export function ReviewInboxView({
                           value={edits[item.id] ?? ''}
                           onChange={(e) => setEdits((m) => ({ ...m, [item.id]: e.target.value }))}
                           placeholder="Updated safe task instructions…"
-                          className="mt-1 w-full rounded-lg border border-[#7A5200] bg-[#2B1D00] px-3 py-2 text-sm text-[#FFF3C2] placeholder:text-[#F5D76A]/50 focus:border-[#F5D76A] focus:outline-none"
+                          className="mt-1 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-2 text-sm text-[var(--cc-text)] placeholder:text-[var(--cc-placeholder)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
                         />
                       </div>
                     )}
                   </div>
 
-                  {/* Distinct approve, edit, retry, and reject actions */}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {item.allowed_actions.includes('approve') && (
                       <Button
