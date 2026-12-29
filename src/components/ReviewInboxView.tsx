@@ -5,7 +5,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
-import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
 import {
   Check,
@@ -15,9 +14,10 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react';
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { api, ApiError } from '../api';
 import type { ReviewAction, ReviewItem } from '../types';
-import { ErrorNotice } from './StatusBadge';
+import { ErrorNotice, ListSkeleton } from './StatusBadge';
 
 export function ReviewInboxView({
   onOpenRun,
@@ -34,6 +34,7 @@ export function ReviewInboxView({
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const shouldReduceMotion = useReducedMotion();
 
   const load = async () => {
     try {
@@ -58,6 +59,10 @@ export function ReviewInboxView({
   const decide = async (item: ReviewItem, action: ReviewAction) => {
     setError(null);
     setNotice(null);
+    if (action === 'edit' && !(edits[item.id] ?? '').trim()) {
+      setError('Enter updated safe task instructions before clicking "Edit instructions".');
+      return;
+    }
     setBusyId(item.id);
     try {
       await api.submitReviewDecision(
@@ -93,27 +98,45 @@ export function ReviewInboxView({
             Inspect why a run paused, review checkpoint context, and choose approve, edit, retry, or reject to resume safely.
           </Text>
         </div>
-        <div
-          role="group"
-          aria-label="Filter reviews by state"
-          className="flex gap-1.5 rounded-lg border border-[#7A5200] bg-[#4A3200] p-1"
-        >
-          {(['pending', 'decided', 'all'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              aria-pressed={filter === st}
-              onClick={() => setFilter(st)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
-                filter === st
-                  ? 'bg-[#B78400] font-semibold text-[#2B1D00]'
-                  : 'text-[#FFF3C2] hover:bg-[#2B1D00]/60 hover:text-[#F5D76A]'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
+        <LayoutGroup id="reviews-filter-group">
+          <div
+            role="group"
+            aria-label="Filter reviews by state"
+            className="relative flex gap-1 rounded-xl border border-[#7A5200] bg-[#4A3200] p-1 shadow-[inset_0_1px_4px_rgba(0,0,0,0.35)]"
+          >
+            {(['pending', 'decided', 'all'] as const).map((st) => {
+              const active = filter === st;
+              return (
+                <motion.button
+                  key={st}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(st)}
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D76A] ${
+                    active
+                      ? 'font-semibold text-[#2B1D00]'
+                      : 'text-[#FFF3C2] hover:text-[#F5D76A]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="reviews-filter-liquid"
+                      aria-hidden="true"
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 320, damping: 24, mass: 0.85 }
+                      }
+                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#E5B832] via-[#C99610] to-[#B78400] shadow-[0_2px_12px_rgba(229,184,50,0.38),inset_0_1px_0_rgba(255,243,194,0.45)]"
+                    />
+                  )}
+                  <span className="relative z-10">{st}</span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
       </div>
 
       {error && <ErrorNotice message={error} onRetry={load} />}
@@ -128,12 +151,7 @@ export function ReviewInboxView({
       )}
 
       {loading ? (
-        <Card padding={8} className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#7A5200] bg-[#4A3200]">
-          <Spinner size="md" />
-          <Text color="secondary" className="text-sm text-[#F5D76A]">
-            Loading review items…
-          </Text>
-        </Card>
+        <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
         <Card padding={6} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
           <EmptyState

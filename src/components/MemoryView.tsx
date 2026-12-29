@@ -4,7 +4,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
-import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
 import { Check, Database, Plus, Search, Trash2 } from 'lucide-react';
 import { api, ApiError } from '../api';
@@ -25,25 +24,47 @@ export function MemoryView() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const load = async () => {
+  const load = async (activeQuery = query, activeScope = scope, signal?: AbortSignal) => {
     try {
-      const list = await api.listMemory(scope, query);
+      const list = await api.listMemory(activeScope, activeQuery, signal);
+      if (signal?.aborted) return;
       setItems(list);
       setError(null);
     } catch (err) {
+      if (signal?.aborted || (err instanceof ApiError && err.code === 'aborted')) return;
       setError(err instanceof ApiError ? err.message : 'Unable to load memory items.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    load();
-  }, [scope]);
+    const controller = new AbortController();
+    setLoading(true);
+    const timer = setTimeout(() => {
+      void load(query, scope, controller.signal);
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [scope, query]);
+
+  useEffect(() => {
+    if (!newContent.trim()) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [newContent]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    load();
+    void load(query, scope);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -204,11 +225,19 @@ export function MemoryView() {
       </form>
 
       {loading ? (
-        <Card padding={8} className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#7A5200] bg-[#4A3200]">
-          <Spinner size="md" />
-          <Text color="secondary" className="text-sm text-[#F5D76A]">
-            Loading memory items…
-          </Text>
+        <Card padding={5} className="space-y-4 rounded-xl border border-[#7A5200] bg-[#4A3200]">
+          <div className="flex items-center justify-between">
+            <div className="h-4 w-32 animate-pulse rounded bg-[#7A5200]/60" />
+            <div className="h-4 w-20 animate-pulse rounded bg-[#7A5200]/60" />
+          </div>
+          <div className="space-y-2">
+            <div className="h-3.5 w-full animate-pulse rounded bg-[#7A5200]/40" />
+            <div className="h-3 w-3/4 animate-pulse rounded bg-[#7A5200]/40" />
+          </div>
+          <div className="flex items-center justify-between pt-2">
+            <div className="h-4 w-24 animate-pulse rounded bg-[#7A5200]/60" />
+            <div className="h-8 w-16 animate-pulse rounded bg-[#7A5200]/60" />
+          </div>
         </Card>
       ) : items.length === 0 ? (
         <Card padding={6} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">

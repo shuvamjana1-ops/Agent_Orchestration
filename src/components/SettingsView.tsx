@@ -1,10 +1,10 @@
 import { Badge } from '@astryxdesign/core/Badge';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
-import { Spinner } from '@astryxdesign/core/Spinner';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import type { PublicSettings } from '../types';
+import { ListSkeleton } from './StatusBadge';
 
 export function SettingsView({
   settings,
@@ -14,14 +14,7 @@ export function SettingsView({
   health: { status: string; dependencies: Record<string, { status: string; detail: string }> } | null;
 }) {
   if (!settings) {
-    return (
-      <Card padding={8} className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#7A5200] bg-[#4A3200]">
-        <Spinner size="md" />
-        <Text color="secondary" className="text-sm text-[#F5D76A]">
-          Loading configuration…
-        </Text>
-      </Card>
-    );
+    return <ListSkeleton rows={4} />;
   }
 
   return (

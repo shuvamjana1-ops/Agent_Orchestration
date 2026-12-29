@@ -28,11 +28,23 @@ function getSubmitRecoveryHint(err: ApiError): string {
   if (err.status === 403) {
     return 'Remove shell execution, arbitrary code, or external side-effect requests and submit a bounded read-only or analysis task.';
   }
-  if (err.status === 401) {
-    return 'Verify your server authentication token configuration and try again.';
+  if (code === 'offline') {
+    return 'Reconnect to the internet and submit again. Your draft is preserved.';
   }
-  if (code === 'queue_unavailable') {
-    return 'Verify Redis and the Celery worker are running, then retry.';
+  if (code === 'timeout' || err.status === 408) {
+    return 'The request took too long to finish. Check your connection and retry.';
+  }
+  if (code === 'session_expired' || err.status === 401) {
+    return 'Your sign-in session expired or could not be verified. Sign in with Google again to continue.';
+  }
+  if (err.status === 409) {
+    return 'This run conflicted with an existing state update. Refresh the Runs list and try again.';
+  }
+  if (err.status === 429) {
+    return 'Too many runs were submitted in a short window. Wait a minute before trying again.';
+  }
+  if (err.status === 503) {
+    return 'The service is temporarily unavailable for maintenance. Please try again in a few moments.';
   }
   if (
     code === 'backend_not_configured' ||
@@ -41,8 +53,7 @@ function getSubmitRecoveryHint(err: ApiError): string {
     code === 'backend_unreachable' ||
     err.status === 404 ||
     err.status === 405 ||
-    err.status === 502 ||
-    err.status === 503
+    err.status === 502
   ) {
     return 'Ensure the backend API is running and API_BASE_URL (or VITE_API_BASE_URL on static hosts like Vercel or Cloudflare Pages) points to it.';
   }
@@ -86,6 +97,16 @@ export function NewTaskView({
       setProviderInitialized(true);
     }
   }, [settings, providerInitialized]);
+
+  useEffect(() => {
+    if (!task.trim()) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [task]);
 
   const selectedProvider = settings?.providers?.[provider];
   const providerModels = selectedProvider?.models ?? [];
@@ -335,6 +356,7 @@ export function NewTaskView({
               Active budgets: max {settings?.budgets.max_plan_steps ?? 4} steps &middot;{' '}
               {settings?.budgets.max_tool_calls_per_run ?? 6} tool calls &middot;{' '}
               {settings?.budgets.max_step_retries ?? 2} retries.
+              {task.trim() ? ' (Unsaved draft)' : ''}
             </p>
             <RectangleButtons
               variant="generate-button"

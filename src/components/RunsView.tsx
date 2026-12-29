@@ -17,10 +17,11 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { api, ApiError } from '../api';
 import { formatDuration } from '../orchestrator/engine';
 import type { RunEvent, RunRecord } from '../types';
-import { ErrorNotice, StatusBadge } from './StatusBadge';
+import { ErrorNotice, ListSkeleton, StatusBadge } from './StatusBadge';
 import { FormattedOutput } from './FormattedOutput';
 import { ExecutionGraph } from './ExecutionGraph';
 
@@ -41,6 +42,7 @@ export function RunsView({
   const [error, setError] = useState<string | null>(null);
   const [expandedEvents, setExpandedEvents] = useState<Record<string, boolean>>({});
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
+  const shouldReduceMotion = useReducedMotion();
 
   const loadList = async () => {
     try {
@@ -153,6 +155,15 @@ export function RunsView({
         </div>
 
         {error && <ErrorNotice message={error} />}
+
+        {(detail.status === 'queued' || detail.status === 'running') && (
+          <Banner
+            status="info"
+            container="card"
+            title={detail.status === 'queued' ? 'Queued in background' : 'Running in background'}
+            description="Your run is progressing automatically and updating every second. You can leave this page or click Cancel run to stop it safely."
+          />
+        )}
 
         <Card padding={5} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -444,43 +455,56 @@ export function RunsView({
             Durable run history, execution traces, and checkpoint status.
           </Text>
         </div>
-        <div
-          role="group"
-          aria-label="Filter runs by status"
-          className="flex flex-wrap gap-1.5 rounded-lg border border-[#7A5200] bg-[#4A3200] p-1"
-        >
-          {([
-            ['all', 'All'],
-            ['active', 'Active'],
-            ['waiting_for_review', 'Review'],
-            ['terminal', 'Complete / failed'],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={filter === key}
-              onClick={() => setFilter(key)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                filter === key
-                  ? 'bg-[#B78400] font-semibold text-[#2B1D00]'
-                  : 'text-[#FFF3C2] hover:bg-[#2B1D00]/60 hover:text-[#F5D76A]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <LayoutGroup id="runs-filter-group">
+          <div
+            role="group"
+            aria-label="Filter runs by status"
+            className="relative flex flex-wrap gap-1 rounded-xl border border-[#7A5200] bg-[#4A3200] p-1 shadow-[inset_0_1px_4px_rgba(0,0,0,0.35)]"
+          >
+            {([
+              ['all', 'All'],
+              ['active', 'Active'],
+              ['waiting_for_review', 'Review'],
+              ['terminal', 'Complete / failed'],
+            ] as const).map(([key, label]) => {
+              const active = filter === key;
+              return (
+                <motion.button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(key)}
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D76A] ${
+                    active
+                      ? 'font-semibold text-[#2B1D00]'
+                      : 'text-[#FFF3C2] hover:text-[#F5D76A]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="runs-filter-liquid"
+                      aria-hidden="true"
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 320, damping: 24, mass: 0.85 }
+                      }
+                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#E5B832] via-[#C99610] to-[#B78400] shadow-[0_2px_12px_rgba(229,184,50,0.38),inset_0_1px_0_rgba(255,243,194,0.45)]"
+                    />
+                  )}
+                  <span className="relative z-10">{label}</span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
       </div>
 
       {error && <ErrorNotice message={error} onRetry={loadList} />}
 
       {loading ? (
-        <Card padding={8} className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#7A5200] bg-[#4A3200]">
-          <Spinner size="md" />
-          <Text color="secondary" className="text-sm text-[#F5D76A]">
-            Loading runs…
-          </Text>
-        </Card>
+        <ListSkeleton rows={4} />
       ) : runs.length === 0 ? (
         <Card padding={6} className="rounded-xl border border-[#7A5200] bg-[#4A3200]">
           <EmptyState

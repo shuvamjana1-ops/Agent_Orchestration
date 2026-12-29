@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
+import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -43,6 +44,30 @@ import type {
   RunRecord,
   ToolInvocation,
 } from './src/types';
+import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { getOrCreateUser } from './src/db/users.ts';
+import {
+  dbClearMemoryScope,
+  dbFindRunByIdempotencyKey,
+  dbGetReview,
+  dbGetRun,
+  dbHasUserData,
+  dbInsertDocument,
+  dbInsertEvent,
+  dbInsertMemory,
+  dbListDocuments,
+  dbListEvents,
+  dbListMemory,
+  dbListReviews,
+  dbListRuns,
+  dbSoftDeleteMemory,
+  dbUpsertReview,
+  dbUpsertRun,
+} from './src/db/repository.ts';
+
+const USE_CLOUDSQL = Boolean(
+  process.env.SQL_HOST && process.env.SQL_USER && process.env.SQL_DB_NAME,
+);
 
 const PORT = Number(process.env.PORT || 3000);
 const OWNER_ID = process.env.DEFAULT_OWNER_ID || 'local-user';
@@ -107,19 +132,20 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function makeSeedState(): StoreState {
+function makeSeedState(ownerId = OWNER_ID, idSuffix = ''): StoreState {
+  const s = idSuffix ? `-${idSuffix}` : '';
   const created = new Date(Date.now() - 1000 * 60 * 18).toISOString();
   const completed = new Date(Date.now() - 1000 * 60 * 17 - 1000 * 52).toISOString();
-  const sampleRunId = 'run-seed-calc-001';
-  const reviewRunId = 'run-seed-rev-002';
-  const reviewId = 'rev-seed-001';
-  const memId1 = 'mem-seed-001';
-  const memId2 = 'mem-seed-002';
+  const sampleRunId = `run-seed-calc-001${s}`;
+  const reviewRunId = `run-seed-rev-002${s}`;
+  const reviewId = `rev-seed-001${s}`;
+  const memId1 = `mem-seed-001${s}`;
+  const memId2 = `mem-seed-002${s}`;
 
   const docs: KnowledgeDoc[] = [
     {
-      id: 'doc-arch-01',
-      owner_id: OWNER_ID,
+      id: `doc-arch-01${s}`,
+      owner_id: ownerId,
       scope: 'default',
       title: 'Orchestration Safety Checklist',
       content:
@@ -127,8 +153,8 @@ function makeSeedState(): StoreState {
       created_at: created,
     },
     {
-      id: 'doc-notes-02',
-      owner_id: OWNER_ID,
+      id: `doc-notes-02${s}`,
+      owner_id: ownerId,
       scope: 'default',
       title: 'Q4 Capacity Estimate Notes',
       content:
@@ -140,7 +166,7 @@ function makeSeedState(): StoreState {
   const memory: MemoryItem[] = [
     {
       id: memId1,
-      owner_id: OWNER_ID,
+      owner_id: ownerId,
       scope: 'default',
       category: 'preference',
       content: 'Present final answers concisely with clear separation between verified tool outputs and drafts.',
@@ -151,7 +177,7 @@ function makeSeedState(): StoreState {
     },
     {
       id: memId2,
-      owner_id: OWNER_ID,
+      owner_id: ownerId,
       scope: 'default',
       category: 'knowledge',
       content: 'MVP uses PostgreSQL as source of truth for runs and LangGraph checkpoints, Redis/Celery for jobs, and ChromaDB for vector memory.',
@@ -165,9 +191,9 @@ function makeSeedState(): StoreState {
   const runs: RunRecord[] = [
     {
       id: sampleRunId,
-      owner_id: OWNER_ID,
+      owner_id: ownerId,
       thread_id: `thread_${sampleRunId}`,
-      idempotency_key: 'seed-idem-1',
+      idempotency_key: `seed-idem-1${s}`,
       task: 'Calculate (145 * 18) / 3 and summarize capacity target notes.',
       task_title: 'Calculate (145 * 18) / 3 and summarize capacity target notes.',
       status: 'succeeded',
@@ -182,7 +208,7 @@ function makeSeedState(): StoreState {
       plan: buildDeterministicPlan('Calculate (145 * 18) / 3 and summarize capacity target notes.'),
       matched_memory_ids: [memId2],
       final_result:
-        'Task: Calculate (145 * 18) / 3 and summarize capacity target notes.\n\nResults:\n- [succeeded] Compute arithmetic expression (task_execution): (145 * 18) / 3 = 870\n- [succeeded] Search scoped documents & synthesize context (research_synthesis): Matched [doc-notes-02] Q4 Capacity Estimate Notes: Target throughput is 120 runs per hour across 2 Celery workers.\n\nReferenced scoped memory IDs: mem-seed-002',
+        'Task: Calculate (145 * 18) / 3 and summarize capacity target notes.\n\nResults:\n- [succeeded] Compute arithmetic expression (task_execution): (145 * 18) / 3 = 870\n- [succeeded] Search scoped documents & synthesize context (research_synthesis): Matched [doc-notes-02] Q4 Capacity Estimate Notes: Target throughput is 120 runs per hour across 2 Celery workers.\n\nReferenced scoped memory IDs: ' + memId2,
       error_summary: null,
       error_code: null,
       checkpoint_id: 'ckpt-seed-001',
@@ -196,7 +222,7 @@ function makeSeedState(): StoreState {
       completed_at: completed,
       tool_invocations: [
         {
-          id: 'inv-seed-1',
+          id: `inv-seed-1${s}`,
           tool_name: 'calculator',
           specialist: 'task_execution',
           input_summary: '{"expression":"(145 * 18) / 3"}',
@@ -207,7 +233,7 @@ function makeSeedState(): StoreState {
           idempotency_key: `${sampleRunId}:s1:calculator:r0`,
         },
         {
-          id: 'inv-seed-2',
+          id: `inv-seed-2${s}`,
           tool_name: 'document_search',
           specialist: 'research_synthesis',
           input_summary: '{"query":"capacity target notes"}',
@@ -229,9 +255,9 @@ function makeSeedState(): StoreState {
     },
     {
       id: reviewRunId,
-      owner_id: OWNER_ID,
+      owner_id: ownerId,
       thread_id: `thread_${reviewRunId}`,
-      idempotency_key: 'seed-idem-2',
+      idempotency_key: `seed-idem-2${s}`,
       task: 'Search safety checklist notes and prepare run summary (simulated tool timeout).',
       task_title: 'Search safety checklist notes and prepare run summary (simulated tool timeout).',
       status: 'waiting_for_review',
@@ -259,7 +285,7 @@ function makeSeedState(): StoreState {
       completed_at: null,
       tool_invocations: [
         {
-          id: 'inv-seed-3',
+          id: `inv-seed-3${s}`,
           tool_name: 'document_search',
           specialist: 'research_synthesis',
           input_summary: '{"query":"safety checklist notes"}',
@@ -279,7 +305,7 @@ function makeSeedState(): StoreState {
     {
       id: reviewId,
       run_id: reviewRunId,
-      owner_id: OWNER_ID,
+      owner_id: ownerId,
       pause_reason: "Tool 'document_search' returned failed: Simulated tool failure for 'document_search'.",
       reason_code: 'simulated_tool_failure',
       context_summary: 'Search safety checklist notes and prepare run summary (simulated tool timeout).',
@@ -304,18 +330,18 @@ function makeSeedState(): StoreState {
 
   const events: Record<string, RunEvent[]> = {
     [sampleRunId]: [
-      { id: 'ev-s-1', sequence: 1, actor: 'supervisor', node: 'intake_and_policy', event_type: 'policy_check', outcome: 'succeeded', summary: 'Task complies with MVP policy.', tool_name: null, metadata: { rule_id: 'policy_ok' }, created_at: created },
-      { id: 'ev-s-2', sequence: 2, actor: 'memory_service', node: 'retrieve_memory', event_type: 'memory_retrieved', outcome: 'succeeded', summary: "Retrieved 1 scoped memory item(s) from scope 'default'.", tool_name: null, metadata: { memory_ids: [memId2], scope: 'default' }, created_at: created },
-      { id: 'ev-s-3', sequence: 3, actor: 'supervisor', node: 'plan', event_type: 'plan_created', outcome: 'succeeded', summary: 'Created bounded plan with 2 step(s).', tool_name: null, metadata: { step_count: 2 }, created_at: created },
-      { id: 'ev-s-4', sequence: 4, actor: 'task_execution', node: 'execute_step', event_type: 'tool_succeeded', outcome: 'succeeded', summary: "Tool 'calculator' -> succeeded: (145 * 18) / 3 = 870", tool_name: 'calculator', metadata: { duration_ms: 2 }, created_at: completed },
-      { id: 'ev-s-5', sequence: 5, actor: 'research_synthesis', node: 'execute_step', event_type: 'tool_succeeded', outcome: 'succeeded', summary: "Tool 'document_search' -> succeeded: matched doc-notes-02.", tool_name: 'document_search', metadata: { duration_ms: 4 }, created_at: completed },
-      { id: 'ev-s-6', sequence: 6, actor: 'supervisor', node: 'finalize_and_memory', event_type: 'run_succeeded', outcome: 'succeeded', summary: 'Final response assembled and validated.', tool_name: null, metadata: {}, created_at: completed },
+      { id: `ev-s-1${s}`, sequence: 1, actor: 'supervisor', node: 'intake_and_policy', event_type: 'policy_check', outcome: 'succeeded', summary: 'Task complies with MVP policy.', tool_name: null, metadata: { rule_id: 'policy_ok' }, created_at: created },
+      { id: `ev-s-2${s}`, sequence: 2, actor: 'memory_service', node: 'retrieve_memory', event_type: 'memory_retrieved', outcome: 'succeeded', summary: "Retrieved 1 scoped memory item(s) from scope 'default'.", tool_name: null, metadata: { memory_ids: [memId2], scope: 'default' }, created_at: created },
+      { id: `ev-s-3${s}`, sequence: 3, actor: 'supervisor', node: 'plan', event_type: 'plan_created', outcome: 'succeeded', summary: 'Created bounded plan with 2 step(s).', tool_name: null, metadata: { step_count: 2 }, created_at: created },
+      { id: `ev-s-4${s}`, sequence: 4, actor: 'task_execution', node: 'execute_step', event_type: 'tool_succeeded', outcome: 'succeeded', summary: "Tool 'calculator' -> succeeded: (145 * 18) / 3 = 870", tool_name: 'calculator', metadata: { duration_ms: 2 }, created_at: completed },
+      { id: `ev-s-5${s}`, sequence: 5, actor: 'research_synthesis', node: 'execute_step', event_type: 'tool_succeeded', outcome: 'succeeded', summary: "Tool 'document_search' -> succeeded: matched doc-notes-02.", tool_name: 'document_search', metadata: { duration_ms: 4 }, created_at: completed },
+      { id: `ev-s-6${s}`, sequence: 6, actor: 'supervisor', node: 'finalize_and_memory', event_type: 'run_succeeded', outcome: 'succeeded', summary: 'Final response assembled and validated.', tool_name: null, metadata: {}, created_at: completed },
     ],
     [reviewRunId]: [
-      { id: 'ev-r-1', sequence: 1, actor: 'supervisor', node: 'intake_and_policy', event_type: 'policy_check', outcome: 'succeeded', summary: 'Task complies with MVP policy.', tool_name: null, metadata: { rule_id: 'policy_ok' }, created_at: runs[1].created_at },
-      { id: 'ev-r-2', sequence: 2, actor: 'memory_service', node: 'retrieve_memory', event_type: 'memory_retrieved', outcome: 'succeeded', summary: "Retrieved 1 scoped memory item(s) from scope 'default'.", tool_name: null, metadata: { memory_ids: [memId1] }, created_at: runs[1].created_at },
-      { id: 'ev-r-3', sequence: 3, actor: 'research_synthesis', node: 'execute_step', event_type: 'tool_failed', outcome: 'failed', summary: "Tool 'document_search' -> failed: Simulated tool failure for 'document_search'.", tool_name: 'document_search', metadata: { error_code: 'simulated_tool_failure' }, created_at: runs[1].created_at },
-      { id: 'ev-r-4', sequence: 4, actor: 'supervisor', node: 'escalate', event_type: 'review_requested', outcome: 'warning', summary: "Run paused at checkpoint ckpt-seed-002 awaiting human review.", tool_name: null, metadata: { review_id: reviewId, thread_id: runs[1].thread_id }, created_at: reviews[0].created_at },
+      { id: `ev-r-1${s}`, sequence: 1, actor: 'supervisor', node: 'intake_and_policy', event_type: 'policy_check', outcome: 'succeeded', summary: 'Task complies with MVP policy.', tool_name: null, metadata: { rule_id: 'policy_ok' }, created_at: runs[1].created_at },
+      { id: `ev-r-2${s}`, sequence: 2, actor: 'memory_service', node: 'retrieve_memory', event_type: 'memory_retrieved', outcome: 'succeeded', summary: "Retrieved 1 scoped memory item(s) from scope 'default'.", tool_name: null, metadata: { memory_ids: [memId1] }, created_at: runs[1].created_at },
+      { id: `ev-r-3${s}`, sequence: 3, actor: 'research_synthesis', node: 'execute_step', event_type: 'tool_failed', outcome: 'failed', summary: "Tool 'document_search' -> failed: Simulated tool failure for 'document_search'.", tool_name: 'document_search', metadata: { error_code: 'simulated_tool_failure' }, created_at: runs[1].created_at },
+      { id: `ev-r-4${s}`, sequence: 4, actor: 'supervisor', node: 'escalate', event_type: 'review_requested', outcome: 'warning', summary: "Run paused at checkpoint ckpt-seed-002 awaiting human review.", tool_name: null, metadata: { review_id: reviewId, thread_id: runs[1].thread_id }, created_at: reviews[0].created_at },
     ],
   };
 
@@ -348,6 +374,90 @@ function saveStore(state: StoreState): void {
 }
 
 const store = loadStore();
+
+const seededUsers = new Set<string>();
+const dbUserIdCache = new Map<string, number>();
+
+function shortUidHash(uid: string): string {
+  return crypto.createHash('sha256').update(uid).digest('hex').slice(0, 8);
+}
+
+async function resolveAuthOwner(req: AuthRequest): Promise<{ uid: string; email: string; dbUserId: number | null }> {
+  const uid = req.user!.uid;
+  const email = req.user!.email ?? '';
+  if (!USE_CLOUDSQL) {
+    if (!seededUsers.has(uid)) {
+      const hasAny =
+        store.runs.some((r) => r.owner_id === uid) ||
+        store.memory.some((m) => m.owner_id === uid) ||
+        store.documents.some((d) => d.owner_id === uid);
+      if (!hasAny) {
+        const seed = makeSeedState(uid, shortUidHash(uid));
+        store.runs.push(...seed.runs);
+        store.reviews.push(...seed.reviews);
+        store.memory.push(...seed.memory);
+        store.documents.push(...seed.documents);
+        Object.assign(store.events, seed.events);
+        saveStore(store);
+      }
+      seededUsers.add(uid);
+    }
+    return { uid, email, dbUserId: null };
+  }
+
+  const dbUser = await getOrCreateUser(uid, email);
+  dbUserIdCache.set(uid, dbUser.id);
+  if (!seededUsers.has(uid)) {
+    const hasData = await dbHasUserData(dbUser.id);
+    if (!hasData) {
+      const seed = makeSeedState(uid, shortUidHash(uid));
+      for (const d of seed.documents) {
+        await dbInsertDocument(dbUser.id, d);
+      }
+      for (const m of seed.memory) {
+        await dbInsertMemory(dbUser.id, m);
+      }
+      for (const r of seed.runs) {
+        await dbUpsertRun(dbUser.id, r);
+        for (const ev of seed.events[r.id] ?? []) {
+          await dbInsertEvent(dbUser.id, r.id, ev);
+        }
+      }
+      for (const rev of seed.reviews) {
+        await dbUpsertReview(dbUser.id, rev);
+      }
+    }
+    seededUsers.add(uid);
+  }
+  return { uid, email, dbUserId: dbUser.id };
+}
+
+async function syncUserRunContextToMemory(dbUserId: number, ownerUid: string): Promise<void> {
+  const [docs, mems] = await Promise.all([
+    dbListDocuments(dbUserId, ownerUid, 'all'),
+    dbListMemory(dbUserId, ownerUid, 'all', ''),
+  ]);
+  store.documents = [...store.documents.filter((d) => d.owner_id !== ownerUid), ...docs];
+  store.memory = [...store.memory.filter((m) => m.owner_id !== ownerUid), ...mems];
+}
+
+async function syncRunSnapshotToDb(dbUserId: number | null, ownerUid: string, run: RunRecord): Promise<void> {
+  if (!USE_CLOUDSQL || dbUserId === null) return;
+  await dbUpsertRun(dbUserId, run);
+  const evs = store.events[run.id] ?? [];
+  for (const ev of evs) {
+    await dbInsertEvent(dbUserId, run.id, ev);
+  }
+  const relatedReviews = store.reviews.filter((r) => r.run_id === run.id && r.owner_id === ownerUid);
+  for (const rev of relatedReviews) {
+    await dbUpsertReview(dbUserId, rev);
+  }
+}
+
+function sendRouteError(res: Response, err: unknown): void {
+  const message = err instanceof Error ? err.message : 'Unable to complete request.';
+  res.status(500).json({ code: 'database_error', message });
+}
 
 function addEvent(
   runId: string,
@@ -1381,6 +1491,7 @@ async function executeRunSafely(
   run: RunRecord,
   opts: { skipSimulatedFailure?: boolean; reviewerNote?: string } = {},
 ): Promise<void> {
+  const dbUserId = dbUserIdCache.get(run.owner_id) ?? null;
   try {
     await executeRun(run, opts);
   } catch (err) {
@@ -1392,6 +1503,12 @@ async function executeRunSafely(
     run.active_review_id = null;
     addEvent(run.id, 'supervisor', 'execute_step', 'run_failed', 'failed', msg);
     saveStore(store);
+  } finally {
+    try {
+      await syncRunSnapshotToDb(dbUserId, run.owner_id, run);
+    } catch (syncErr) {
+      console.error('Failed to persist run snapshot to Cloud SQL:', syncErr);
+    }
   }
 }
 
@@ -1445,12 +1562,32 @@ function getProviderStatus() {
 export function createApiApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use((_req: Request, res: Response, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
+
+  const runIpLimits = new Map<string, { count: number; resetTime: number }>();
+  const runRateLimiter = (req: Request, res: Response, next: Function) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const windowMs = 60 * 1000;
+    const maxRuns = 30;
+    let record = runIpLimits.get(ip);
+    if (!record || now > record.resetTime) {
+      record = { count: 1, resetTime: now + windowMs };
+      runIpLimits.set(ip, record);
+      return next();
+    }
+    record.count += 1;
+    if (record.count > maxRuns) {
+      return res.status(429).json({ code: 'rate_limit_exceeded', message: 'Too many run creation requests. Please wait a minute.' });
+    }
+    next();
+  };
 
   app.get('/api/health/live', (_req: Request, res: Response) => {
     res.json({ status: 'ok' });
@@ -1470,12 +1607,10 @@ export function createApiApp() {
     res.json({
       status: 'ok',
       dependencies: {
-        preview_api: { status: 'ok', detail: 'Express local preview mirroring FastAPI contract' },
-        local_store: { status: 'ok', detail: 'File-backed preview state (.local_runtime/)' },
-        postgresql_redis_chroma: {
-          status: 'external',
-          detail: 'Run docker compose up -d + FastAPI/Celery/Streamlit for full stack (files included in repo).',
-        },
+        api_server: { status: 'ok', detail: 'Express API with Firebase ID token verification' },
+        database: USE_CLOUDSQL
+          ? { status: 'ok', detail: 'Cloud SQL for PostgreSQL (configured)' }
+          : { status: 'local', detail: 'Local fallback store (configure SQL_* env vars for PostgreSQL)' },
       },
     });
   });
@@ -1483,8 +1618,10 @@ export function createApiApp() {
   app.get('/api/settings', (_req: Request, res: Response) => {
     res.json({
       app_name: 'Agent Orchestration System',
-      runtime_label: 'Local Preview Sandbox (FastAPI + LangGraph + PostgreSQL + Celery + ChromaDB + Streamlit source included in repo)',
-      auth_mode: process.env.AUTH_MODE || 'local_single_user',
+      runtime_label: USE_CLOUDSQL
+        ? 'Cloud SQL for PostgreSQL + Firebase Google Sign-In'
+        : 'Local Workspace Sandbox + Firebase Google Sign-In',
+      auth_mode: 'firebase_google',
       default_provider: pickDefaultConfiguredProvider(),
       default_memory_scope: 'default',
       providers: getProviderStatus(),
@@ -1493,364 +1630,529 @@ export function createApiApp() {
     });
   });
 
-  app.get('/api/runs', (req: Request, res: Response) => {
-    const filter = String(req.query.status || 'all');
-    let rows = store.runs.filter((r) => r.owner_id === OWNER_ID);
-    if (filter === 'active') rows = rows.filter((r) => r.status === 'queued' || r.status === 'running');
-    else if (filter === 'terminal') rows = rows.filter((r) => ['succeeded', 'failed', 'cancelled'].includes(r.status));
-    else if (filter !== 'all') rows = rows.filter((r) => r.status === filter);
-    res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
-  });
-
-  app.get('/api/runs/:runId', (req: Request, res: Response) => {
-    const run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === OWNER_ID);
-    if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
-    res.json(run);
-  });
-
-  app.get('/api/runs/:runId/events', (req: Request, res: Response) => {
-    const run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === OWNER_ID);
-    if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
-    res.json(store.events[run.id] ?? []);
-  });
-
-  app.post('/api/runs', async (req: Request, res: Response) => {
-    const idemKey = String(req.header('Idempotency-Key') || '').trim().slice(0, 128) || null;
-    if (idemKey) {
-      const existing = store.runs.find((r) => r.owner_id === OWNER_ID && r.idempotency_key === idemKey);
-      if (existing) return res.status(202).json(existing);
-    }
-
-    const body = req.body ?? {};
-    const task = String(body.task ?? '');
-    const defaultProvider = pickDefaultConfiguredProvider();
-    const provider = String(body.provider ?? defaultProvider) as ProviderName;
-    const memoryEnabled = Boolean(body.memory_enabled ?? true);
-    let scope = 'default';
+  app.get('/api/runs', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
-      scope = validateScopeName(String(body.memory_scope ?? 'default'));
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const filter = String(req.query.status || 'all');
+      let rows = USE_CLOUDSQL && dbUserId !== null
+        ? await dbListRuns(dbUserId)
+        : store.runs.filter((r) => r.owner_id === uid);
+      if (filter === 'active') rows = rows.filter((r) => r.status === 'queued' || r.status === 'running');
+      else if (filter === 'terminal') rows = rows.filter((r) => ['succeeded', 'failed', 'cancelled'].includes(r.status));
+      else if (filter !== 'all') rows = rows.filter((r) => r.status === filter);
+      res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
     } catch (err) {
-      return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
+      sendRouteError(res, err);
     }
-
-    const policy = evaluateTaskPolicy(task);
-    if (!policy.allowed) {
-      return res.status(403).json({ code: policy.rule_id, message: policy.reason, overridable: false });
-    }
-
-    const providers = getProviderStatus();
-    if (!(provider in providers) || !providers[provider].configured) {
-      const reason = providers[provider]?.reason ?? `Provider '${provider}' is not configured.`;
-      return res.status(422).json({ code: 'provider_not_configured', message: reason });
-    }
-    const allowedModels = providers[provider].models ?? [providers[provider].default_model];
-    const requestedModel = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : providers[provider].default_model;
-    if (!allowedModels.includes(requestedModel)) {
-      return res.status(400).json({ code: 'invalid_model', message: `Model '${requestedModel}' is not allowlisted for provider '${provider}'.` });
-    }
-
-    const id = `run-${crypto.randomUUID().slice(0, 8)}`;
-    const run: RunRecord = {
-      id,
-      owner_id: OWNER_ID,
-      thread_id: `thread_${id}`,
-      idempotency_key: idemKey,
-      task: redactSecrets(task.trim()),
-      task_title: redactSecrets(task.trim()).slice(0, 100),
-      status: 'queued',
-      provider,
-      model: requestedModel,
-      memory_enabled: memoryEnabled,
-      memory_scope: scope,
-      simulate_tool_failure: Boolean(body.simulate_tool_failure),
-      request_unknown_tool: Boolean(body.request_unknown_tool),
-      deterministic_mode: Boolean(body.simulate_tool_failure || body.request_unknown_tool),
-      fallback_reason: null,
-      budgets: DEFAULT_BUDGETS,
-      plan: null,
-      matched_memory_ids: [],
-      final_result: null,
-      error_summary: null,
-      error_code: null,
-      checkpoint_id: null,
-      checkpoint_step_index: 0,
-      model_calls: 0,
-      tool_calls: 0,
-      retry_count: 0,
-      total_tokens: null,
-      created_at: nowIso(),
-      started_at: null,
-      completed_at: null,
-      tool_invocations: [],
-      step_results: [],
-      active_review_id: null,
-    };
-
-    store.runs.unshift(run);
-    addEvent(id, 'api', 'enqueue', 'run_queued', 'info', `Run queued for '${provider}' (memory=${memoryEnabled ? 'on' : 'off'}, scope='${scope}').`);
-    saveStore(store);
-
-    if (IS_VERCEL) {
-      await executeRunSafely(run, {});
-    } else {
-      // Non-blocking background execution transition (mirrors Celery dispatch).
-      runInBackground(run, {}, 200);
-    }
-
-    res.status(202).json(run);
   });
 
-  app.post('/api/runs/:runId/cancel', (req: Request, res: Response) => {
-    const run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === OWNER_ID);
-    if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
+  app.get('/api/runs/:runId', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
-      assertTransition(run.status, 'cancelled');
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const run = USE_CLOUDSQL && dbUserId !== null
+        ? await dbGetRun(dbUserId, req.params.runId)
+        : store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid) ?? null;
+      if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
+      res.json(run);
     } catch (err) {
-      return res.status(409).json({ code: 'invalid_transition', message: err instanceof Error ? err.message : 'Invalid transition.' });
+      sendRouteError(res, err);
     }
-    run.status = 'cancelled';
-    run.completed_at = nowIso();
-    run.active_review_id = null;
-    addEvent(run.id, 'user', 'cancel', 'run_cancelled', 'warning', 'Run cancelled by owner.');
-    saveStore(store);
-    res.json(run);
   });
 
-  app.post('/api/runs/:runId/retry', async (req: Request, res: Response) => {
-    const run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === OWNER_ID);
-    if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
+  app.get('/api/runs/:runId/events', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
-      assertTransition(run.status, 'queued');
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const run = USE_CLOUDSQL && dbUserId !== null
+        ? await dbGetRun(dbUserId, req.params.runId)
+        : store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid) ?? null;
+      if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
+      const evs = USE_CLOUDSQL && dbUserId !== null
+        ? await dbListEvents(dbUserId, run.id)
+        : store.events[run.id] ?? [];
+      res.json(evs);
     } catch (err) {
-      return res.status(409).json({ code: 'invalid_transition', message: err instanceof Error ? err.message : 'Invalid transition.' });
+      sendRouteError(res, err);
     }
-    run.status = 'queued';
-    run.error_code = null;
-    run.error_summary = null;
-    run.completed_at = null;
-    run.retry_count += 1;
-    run.started_at = null;
-    run.checkpoint_step_index = 0;
-    run.step_results = [];
-    addEvent(run.id, 'user', 'retry', 'run_retried', 'info', `Run re-queued for retry attempt #${run.retry_count}.`);
-    saveStore(store);
-    if (IS_VERCEL) {
-      await executeRunSafely(run, { skipSimulatedFailure: true });
-    } else {
-      runInBackground(run, { skipSimulatedFailure: true }, 200);
-    }
-    res.json(run);
   });
 
-  app.get('/api/reviews', (req: Request, res: Response) => {
-    const state = String(req.query.state || 'all');
-    let rows = store.reviews.filter((r) => r.owner_id === OWNER_ID);
-    if (state !== 'all') rows = rows.filter((r) => r.state === state);
-    res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
-  });
-
-  app.post('/api/reviews/:reviewId/decision', async (req: Request, res: Response) => {
-    const item = store.reviews.find((r) => r.id === req.params.reviewId && r.owner_id === OWNER_ID);
-    if (!item) return res.status(404).json({ code: 'review_not_found', message: 'Review item not found.' });
-
-    const idemKey = String(req.header('Idempotency-Key') || '').trim().slice(0, 128) || null;
-    if (idemKey && item.decision_idempotency_key === idemKey) {
-      return res.json(item);
-    }
-
-    const run = store.runs.find((r) => r.id === item.run_id && r.owner_id === OWNER_ID);
-    if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Associated run not found.' });
-
-    let validated: { action: ReviewAction; reviewer_note: string; edited_instructions: string | null };
+  app.post('/api/runs', requireAuth, runRateLimiter, async (req: AuthRequest, res: Response) => {
     try {
-      validated = validateReviewDecision({
-        run_status: run.status,
-        review_state: item.state,
-        non_overridable: item.non_overridable,
-        allowed_actions: item.allowed_actions,
-        action: String(req.body?.action ?? ''),
-        reviewer_note: req.body?.reviewer_note,
-        edited_instructions: req.body?.edited_instructions,
-      });
-    } catch (err) {
-      return res.status(409).json({ code: 'review_conflict', message: err instanceof Error ? err.message : 'Review conflict.' });
-    }
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const idemKey = String(req.header('Idempotency-Key') || '').trim().slice(0, 128) || null;
+      if (idemKey) {
+        const existing = USE_CLOUDSQL && dbUserId !== null
+          ? await dbFindRunByIdempotencyKey(dbUserId, idemKey)
+          : store.runs.find((r) => r.owner_id === uid && r.idempotency_key === idemKey) ?? null;
+        if (existing) return res.status(202).json(existing);
+      }
 
-    if (validated.action === 'edit' && validated.edited_instructions) {
-      const policy = evaluateTaskPolicy(validated.edited_instructions);
+      const body = req.body ?? {};
+      const task = String(body.task ?? '');
+      const defaultProvider = pickDefaultConfiguredProvider();
+      const provider = String(body.provider ?? defaultProvider) as ProviderName;
+      const memoryEnabled = Boolean(body.memory_enabled ?? true);
+      let scope = 'default';
+      try {
+        scope = validateScopeName(String(body.memory_scope ?? 'default'));
+      } catch (err) {
+        return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
+      }
+
+      const policy = evaluateTaskPolicy(task);
       if (!policy.allowed) {
-        return res.status(403).json({ code: policy.rule_id, message: policy.reason, overridable: policy.overridable });
+        return res.status(403).json({ code: policy.rule_id, message: policy.reason, overridable: false });
       }
-    }
 
-    item.state = 'decided';
-    item.decision = validated.action;
-    item.reviewer_note = validated.reviewer_note;
-    item.edited_instructions = validated.edited_instructions;
-    item.decision_idempotency_key = idemKey;
-    item.decided_at = nowIso();
-    run.active_review_id = null;
+      const providers = getProviderStatus();
+      if (!(provider in providers) || !providers[provider].configured) {
+        const reason = providers[provider]?.reason ?? `Provider '${provider}' is not configured.`;
+        return res.status(422).json({ code: 'provider_not_configured', message: reason });
+      }
+      const allowedModels = providers[provider].models ?? [providers[provider].default_model];
+      const requestedModel = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : providers[provider].default_model;
+      if (!allowedModels.includes(requestedModel)) {
+        return res.status(400).json({ code: 'invalid_model', message: `Model '${requestedModel}' is not allowlisted for provider '${provider}'.` });
+      }
 
-    addEvent(
-      run.id,
-      'reviewer',
-      'resume_after_review',
-      `review_${validated.action}`,
-      validated.action === 'reject' ? 'failed' : 'info',
-      `Reviewer submitted '${validated.action}'. ${validated.reviewer_note}`.trim(),
-      null,
-      { review_id: item.id, checkpoint_id: run.checkpoint_id },
-    );
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        await syncUserRunContextToMemory(dbUserId, uid);
+      }
 
-    if (validated.action === 'reject') {
-      run.status = 'failed';
-      run.error_code = 'review_rejected';
-      run.error_summary = `Run rejected by reviewer. ${validated.reviewer_note}`.trim();
-      run.completed_at = nowIso();
+      const id = `run-${crypto.randomUUID().slice(0, 8)}`;
+      const run: RunRecord = {
+        id,
+        owner_id: uid,
+        thread_id: `thread_${id}`,
+        idempotency_key: idemKey,
+        task: redactSecrets(task.trim()),
+        task_title: redactSecrets(task.trim()).slice(0, 100),
+        status: 'queued',
+        provider,
+        model: requestedModel,
+        memory_enabled: memoryEnabled,
+        memory_scope: scope,
+        simulate_tool_failure: Boolean(body.simulate_tool_failure),
+        request_unknown_tool: Boolean(body.request_unknown_tool),
+        deterministic_mode: Boolean(body.simulate_tool_failure || body.request_unknown_tool),
+        fallback_reason: null,
+        budgets: DEFAULT_BUDGETS,
+        plan: null,
+        matched_memory_ids: [],
+        final_result: null,
+        error_summary: null,
+        error_code: null,
+        checkpoint_id: null,
+        checkpoint_step_index: 0,
+        model_calls: 0,
+        tool_calls: 0,
+        retry_count: 0,
+        total_tokens: null,
+        created_at: nowIso(),
+        started_at: null,
+        completed_at: null,
+        tool_invocations: [],
+        step_results: [],
+        active_review_id: null,
+      };
+
+      store.runs.unshift(run);
+      addEvent(id, 'api', 'enqueue', 'run_queued', 'info', `Run queued for '${provider}' (memory=${memoryEnabled ? 'on' : 'off'}, scope='${scope}').`);
       saveStore(store);
-      return res.json(item);
-    }
+      await syncRunSnapshotToDb(dbUserId, uid, run);
 
-    run.status = 'running';
-    if (validated.action === 'edit' && validated.edited_instructions) {
-      run.task = validated.edited_instructions;
-      run.task_title = validated.edited_instructions.slice(0, 100);
-      run.plan = buildDeterministicPlan(validated.edited_instructions, false);
-      run.step_results = [];
+      if (IS_VERCEL) {
+        await executeRunSafely(run, {});
+      } else {
+        runInBackground(run, {}, 200);
+      }
+
+      res.status(202).json(run);
+    } catch (err) {
+      sendRouteError(res, err);
+    }
+  });
+
+  app.post('/api/runs/:runId/cancel', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      let run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid);
+      if (!run && USE_CLOUDSQL && dbUserId !== null) {
+        const dbRun = await dbGetRun(dbUserId, req.params.runId);
+        if (dbRun) {
+          run = dbRun;
+          store.runs.unshift(run);
+        }
+      }
+      if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
+      try {
+        assertTransition(run.status, 'cancelled');
+      } catch (err) {
+        return res.status(409).json({ code: 'invalid_transition', message: err instanceof Error ? err.message : 'Invalid transition.' });
+      }
+      run.status = 'cancelled';
+      run.completed_at = nowIso();
+      run.active_review_id = null;
+      addEvent(run.id, 'user', 'cancel', 'run_cancelled', 'warning', 'Run cancelled by owner.');
+      saveStore(store);
+      await syncRunSnapshotToDb(dbUserId, uid, run);
+      res.json(run);
+    } catch (err) {
+      sendRouteError(res, err);
+    }
+  });
+
+  app.post('/api/runs/:runId/retry', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      let run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid);
+      if (!run && USE_CLOUDSQL && dbUserId !== null) {
+        const dbRun = await dbGetRun(dbUserId, req.params.runId);
+        if (dbRun) {
+          run = dbRun;
+          store.runs.unshift(run);
+          store.events[run.id] = await dbListEvents(dbUserId, run.id);
+        }
+      }
+      if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Run not found.' });
+      try {
+        assertTransition(run.status, 'queued');
+      } catch (err) {
+        return res.status(409).json({ code: 'invalid_transition', message: err instanceof Error ? err.message : 'Invalid transition.' });
+      }
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        await syncUserRunContextToMemory(dbUserId, uid);
+      }
+      run.status = 'queued';
+      run.error_code = null;
+      run.error_summary = null;
+      run.completed_at = null;
+      run.retry_count += 1;
+      run.started_at = null;
       run.checkpoint_step_index = 0;
-    } else if (validated.action === 'approve') {
-      // Advance past paused step safely from checkpoint without bypassing tool policy.
-      run.checkpoint_step_index += 1;
+      run.step_results = [];
+      addEvent(run.id, 'user', 'retry', 'run_retried', 'info', `Run re-queued for retry attempt #${run.retry_count}.`);
+      saveStore(store);
+      await syncRunSnapshotToDb(dbUserId, uid, run);
+      if (IS_VERCEL) {
+        await executeRunSafely(run, { skipSimulatedFailure: true });
+      } else {
+        runInBackground(run, { skipSimulatedFailure: true }, 200);
+      }
+      res.json(run);
+    } catch (err) {
+      sendRouteError(res, err);
     }
-    saveStore(store);
-    if (IS_VERCEL) {
-      await executeRunSafely(run, { skipSimulatedFailure: true, reviewerNote: validated.reviewer_note });
-    } else {
-      runInBackground(run, { skipSimulatedFailure: true, reviewerNote: validated.reviewer_note }, 200);
-    }
-    res.json(item);
   });
 
-  app.get('/api/memory', (req: Request, res: Response) => {
-    const scopeRaw = String(req.query.scope || 'all');
-    const q = String(req.query.q || '').trim().toLowerCase();
-    let rows = store.memory.filter((m) => m.owner_id === OWNER_ID && !m.deleted_at);
-    if (scopeRaw !== 'all') {
+  app.get('/api/reviews', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const state = String(req.query.state || 'all');
+      let rows = USE_CLOUDSQL && dbUserId !== null
+        ? await dbListReviews(dbUserId, state)
+        : store.reviews.filter((r) => r.owner_id === uid);
+      if (!(USE_CLOUDSQL && dbUserId !== null) && state !== 'all') {
+        rows = rows.filter((r) => r.state === state);
+      }
+      res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    } catch (err) {
+      sendRouteError(res, err);
+    }
+  });
+
+  app.post('/api/reviews/:reviewId/decision', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      let item = store.reviews.find((r) => r.id === req.params.reviewId && r.owner_id === uid);
+      if (!item && USE_CLOUDSQL && dbUserId !== null) {
+        const dbItem = await dbGetReview(dbUserId, req.params.reviewId);
+        if (dbItem) {
+          item = dbItem;
+          store.reviews.unshift(item);
+        }
+      }
+      if (!item) return res.status(404).json({ code: 'review_not_found', message: 'Review item not found.' });
+
+      const idemKey = String(req.header('Idempotency-Key') || '').trim().slice(0, 128) || null;
+      if (idemKey && item.decision_idempotency_key === idemKey) {
+        return res.json(item);
+      }
+
+      let run = store.runs.find((r) => r.id === item!.run_id && r.owner_id === uid);
+      if (!run && USE_CLOUDSQL && dbUserId !== null) {
+        const dbRun = await dbGetRun(dbUserId, item.run_id);
+        if (dbRun) {
+          run = dbRun;
+          store.runs.unshift(run);
+          store.events[run.id] = await dbListEvents(dbUserId, run.id);
+        }
+      }
+      if (!run) return res.status(404).json({ code: 'run_not_found', message: 'Associated run not found.' });
+
+      let validated: { action: ReviewAction; reviewer_note: string; edited_instructions: string | null };
       try {
-        const s = validateScopeName(scopeRaw);
-        rows = rows.filter((m) => m.scope === s);
+        validated = validateReviewDecision({
+          run_status: run.status,
+          review_state: item.state,
+          non_overridable: item.non_overridable,
+          allowed_actions: item.allowed_actions,
+          action: String(req.body?.action ?? ''),
+          reviewer_note: req.body?.reviewer_note,
+          edited_instructions: req.body?.edited_instructions,
+        });
+      } catch (err) {
+        return res.status(409).json({ code: 'review_conflict', message: err instanceof Error ? err.message : 'Review conflict.' });
+      }
+
+      if (validated.action === 'edit' && validated.edited_instructions) {
+        const policy = evaluateTaskPolicy(validated.edited_instructions);
+        if (!policy.allowed) {
+          return res.status(403).json({ code: policy.rule_id, message: policy.reason, overridable: policy.overridable });
+        }
+      }
+
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        await syncUserRunContextToMemory(dbUserId, uid);
+      }
+
+      item.state = 'decided';
+      item.decision = validated.action;
+      item.reviewer_note = validated.reviewer_note;
+      item.edited_instructions = validated.edited_instructions;
+      item.decision_idempotency_key = idemKey;
+      item.decided_at = nowIso();
+      run.active_review_id = null;
+
+      addEvent(
+        run.id,
+        'reviewer',
+        'resume_after_review',
+        `review_${validated.action}`,
+        validated.action === 'reject' ? 'failed' : 'info',
+        `Reviewer submitted '${validated.action}'. ${validated.reviewer_note}`.trim(),
+        null,
+        { review_id: item.id, checkpoint_id: run.checkpoint_id },
+      );
+
+      if (validated.action === 'reject') {
+        run.status = 'failed';
+        run.error_code = 'review_rejected';
+        run.error_summary = `Run rejected by reviewer. ${validated.reviewer_note}`.trim();
+        run.completed_at = nowIso();
+        saveStore(store);
+        await syncRunSnapshotToDb(dbUserId, uid, run);
+        return res.json(item);
+      }
+
+      run.status = 'running';
+      if (validated.action === 'edit' && validated.edited_instructions) {
+        run.task = validated.edited_instructions;
+        run.task_title = validated.edited_instructions.slice(0, 100);
+        run.plan = buildDeterministicPlan(validated.edited_instructions, false);
+        run.step_results = [];
+        run.checkpoint_step_index = 0;
+      } else if (validated.action === 'approve') {
+        run.checkpoint_step_index += 1;
+      }
+      saveStore(store);
+      await syncRunSnapshotToDb(dbUserId, uid, run);
+      if (IS_VERCEL) {
+        await executeRunSafely(run, { skipSimulatedFailure: true, reviewerNote: validated.reviewer_note });
+      } else {
+        runInBackground(run, { skipSimulatedFailure: true, reviewerNote: validated.reviewer_note }, 200);
+      }
+      res.json(item);
+    } catch (err) {
+      sendRouteError(res, err);
+    }
+  });
+
+  app.get('/api/memory', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const scopeRaw = String(req.query.scope || 'all');
+      const q = String(req.query.q || '').trim().toLowerCase();
+      let validatedScope = 'all';
+      if (scopeRaw !== 'all') {
+        try {
+          validatedScope = validateScopeName(scopeRaw);
+        } catch (err) {
+          return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
+        }
+      }
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        const rows = await dbListMemory(dbUserId, uid, validatedScope, q);
+        return res.json(rows);
+      }
+      let rows = store.memory.filter((m) => m.owner_id === uid && !m.deleted_at);
+      if (validatedScope !== 'all') rows = rows.filter((m) => m.scope === validatedScope);
+      if (q) rows = rows.filter((m) => m.content.toLowerCase().includes(q));
+      res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    } catch (err) {
+      sendRouteError(res, err);
+    }
+  });
+
+  app.post('/api/memory', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const content = String(req.body?.content ?? '').trim();
+      const category = String(req.body?.category ?? 'knowledge') as MemoryItem['category'];
+      let scope = 'default';
+      try {
+        scope = validateScopeName(String(req.body?.scope ?? 'default'));
       } catch (err) {
         return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
       }
-    }
-    if (q) rows = rows.filter((m) => m.content.toLowerCase().includes(q));
-    res.json([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
-  });
-
-  app.post('/api/memory', (req: Request, res: Response) => {
-    const content = String(req.body?.content ?? '').trim();
-    const category = String(req.body?.category ?? 'knowledge') as MemoryItem['category'];
-    let scope = 'default';
-    try {
-      scope = validateScopeName(String(req.body?.scope ?? 'default'));
-    } catch (err) {
-      return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
-    }
-    if (!content || content.length > 2000) {
-      return res.status(422).json({ code: 'memory_rejected', message: 'Memory content must be 1-2,000 characters.' });
-    }
-    if (!['episodic', 'knowledge', 'preference'].includes(category)) {
-      return res.status(422).json({ code: 'memory_rejected', message: 'Invalid memory category.' });
-    }
-    if (containsSecret(content)) {
-      return res.status(422).json({ code: 'secret_detected', message: 'Refused to store memory: content appears to contain a secret or API key.' });
-    }
-    if (containsHiddenReasoning(content)) {
-      return res.status(422).json({ code: 'cot_blocked', message: 'Refused to store memory: hidden chain-of-thought is not permitted.' });
-    }
-
-    const item: MemoryItem = {
-      id: `mem-${crypto.randomUUID().slice(0, 8)}`,
-      owner_id: OWNER_ID,
-      scope,
-      category,
-      content,
-      source_run_id: null,
-      vector_sync_state: 'synced',
-      created_at: nowIso(),
-      deleted_at: null,
-    };
-    store.memory.unshift(item);
-    saveStore(store);
-    res.status(201).json(item);
-  });
-
-  app.delete('/api/memory/:id', (req: Request, res: Response) => {
-    const item = store.memory.find((m) => m.id === req.params.id && m.owner_id === OWNER_ID && !m.deleted_at);
-    if (!item) return res.status(404).json({ code: 'memory_not_found', message: 'Memory item not found.' });
-    item.deleted_at = nowIso();
-    saveStore(store);
-    res.json({ deleted: true, memory_id: item.id });
-  });
-
-  app.delete('/api/memory', (req: Request, res: Response) => {
-    let scope: string;
-    try {
-      scope = validateScopeName(String(req.query.scope ?? ''));
-    } catch (err) {
-      return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
-    }
-    let count = 0;
-    const now = nowIso();
-    for (const item of store.memory) {
-      if (item.owner_id === OWNER_ID && item.scope === scope && !item.deleted_at) {
-        item.deleted_at = now;
-        count += 1;
+      if (!content || content.length > 2000) {
+        return res.status(422).json({ code: 'memory_rejected', message: 'Memory content must be 1-2,000 characters.' });
       }
+      if (!['episodic', 'knowledge', 'preference'].includes(category)) {
+        return res.status(422).json({ code: 'memory_rejected', message: 'Invalid memory category.' });
+      }
+      if (containsSecret(content)) {
+        return res.status(422).json({ code: 'secret_detected', message: 'Refused to store memory: content appears to contain a secret or API key.' });
+      }
+      if (containsHiddenReasoning(content)) {
+        return res.status(422).json({ code: 'cot_blocked', message: 'Refused to store memory: hidden chain-of-thought is not permitted.' });
+      }
+
+      const item: MemoryItem = {
+        id: `mem-${crypto.randomUUID().slice(0, 8)}`,
+        owner_id: uid,
+        scope,
+        category,
+        content,
+        source_run_id: null,
+        vector_sync_state: 'synced',
+        created_at: nowIso(),
+        deleted_at: null,
+      };
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        await dbInsertMemory(dbUserId, item);
+      }
+      store.memory.unshift(item);
+      saveStore(store);
+      res.status(201).json(item);
+    } catch (err) {
+      sendRouteError(res, err);
     }
-    saveStore(store);
-    res.json({ scope, deleted_count: count });
   });
 
-  app.get('/api/documents', (req: Request, res: Response) => {
-    const scopeRaw = String(req.query.scope || 'all');
-    let rows = store.documents.filter((d) => d.owner_id === OWNER_ID);
-    if (scopeRaw !== 'all') {
+  app.delete('/api/memory/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        const deleted = await dbSoftDeleteMemory(dbUserId, req.params.id);
+        if (!deleted) return res.status(404).json({ code: 'memory_not_found', message: 'Memory item not found.' });
+        const local = store.memory.find((m) => m.id === req.params.id && m.owner_id === uid);
+        if (local) local.deleted_at = nowIso();
+        saveStore(store);
+        return res.json({ deleted: true, memory_id: req.params.id });
+      }
+      const item = store.memory.find((m) => m.id === req.params.id && m.owner_id === uid && !m.deleted_at);
+      if (!item) return res.status(404).json({ code: 'memory_not_found', message: 'Memory item not found.' });
+      item.deleted_at = nowIso();
+      saveStore(store);
+      res.json({ deleted: true, memory_id: item.id });
+    } catch (err) {
+      sendRouteError(res, err);
+    }
+  });
+
+  app.delete('/api/memory', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      let scope: string;
       try {
-        rows = rows.filter((d) => d.scope === validateScopeName(scopeRaw));
+        scope = validateScopeName(String(req.query.scope ?? ''));
       } catch (err) {
         return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
       }
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        const count = await dbClearMemoryScope(dbUserId, scope);
+        const now = nowIso();
+        for (const item of store.memory) {
+          if (item.owner_id === uid && item.scope === scope && !item.deleted_at) {
+            item.deleted_at = now;
+          }
+        }
+        saveStore(store);
+        return res.json({ scope, deleted_count: count });
+      }
+      let count = 0;
+      const now = nowIso();
+      for (const item of store.memory) {
+        if (item.owner_id === uid && item.scope === scope && !item.deleted_at) {
+          item.deleted_at = now;
+          count += 1;
+        }
+      }
+      saveStore(store);
+      res.json({ scope, deleted_count: count });
+    } catch (err) {
+      sendRouteError(res, err);
     }
-    res.json(rows);
   });
 
-  app.post('/api/documents', (req: Request, res: Response) => {
-    const title = String(req.body?.title ?? '').trim();
-    const content = String(req.body?.content ?? '').trim();
-    if (!title || !content) {
-      return res.status(422).json({ code: 'invalid_document', message: 'Title and content are required.' });
-    }
-    if (containsSecret(title) || containsSecret(content)) {
-      return res.status(422).json({ code: 'secret_detected', message: 'Refused to store document containing secret-like credentials.' });
-    }
-    let scope = 'default';
+  app.get('/api/documents', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
-      scope = validateScopeName(String(req.body?.scope ?? 'default'));
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const scopeRaw = String(req.query.scope || 'all');
+      let validatedScope = 'all';
+      if (scopeRaw !== 'all') {
+        try {
+          validatedScope = validateScopeName(scopeRaw);
+        } catch (err) {
+          return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
+        }
+      }
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        const rows = await dbListDocuments(dbUserId, uid, validatedScope);
+        return res.json(rows);
+      }
+      let rows = store.documents.filter((d) => d.owner_id === uid);
+      if (validatedScope !== 'all') rows = rows.filter((d) => d.scope === validatedScope);
+      res.json(rows);
     } catch (err) {
-      return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
+      sendRouteError(res, err);
     }
-    const doc: KnowledgeDoc = {
-      id: `doc-${crypto.randomUUID().slice(0, 8)}`,
-      owner_id: OWNER_ID,
-      scope,
-      title: title.slice(0, 200),
-      content: content.slice(0, 20000),
-      created_at: nowIso(),
-    };
-    store.documents.unshift(doc);
-    saveStore(store);
-    res.status(201).json(doc);
+  });
+
+  app.post('/api/documents', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const title = String(req.body?.title ?? '').trim();
+      const content = String(req.body?.content ?? '').trim();
+      if (!title || !content) {
+        return res.status(422).json({ code: 'invalid_document', message: 'Title and content are required.' });
+      }
+      if (containsSecret(title) || containsSecret(content)) {
+        return res.status(422).json({ code: 'secret_detected', message: 'Refused to store document containing secret-like credentials.' });
+      }
+      let scope = 'default';
+      try {
+        scope = validateScopeName(String(req.body?.scope ?? 'default'));
+      } catch (err) {
+        return res.status(400).json({ code: 'invalid_scope', message: err instanceof Error ? err.message : 'Invalid scope.' });
+      }
+      const doc: KnowledgeDoc = {
+        id: `doc-${crypto.randomUUID().slice(0, 8)}`,
+        owner_id: uid,
+        scope,
+        title: title.slice(0, 200),
+        content: content.slice(0, 20000),
+        created_at: nowIso(),
+      };
+      if (USE_CLOUDSQL && dbUserId !== null) {
+        await dbInsertDocument(dbUserId, doc);
+      }
+      store.documents.unshift(doc);
+      saveStore(store);
+      res.status(201).json(doc);
+    } catch (err) {
+      sendRouteError(res, err);
+    }
   });
 
   return app;
