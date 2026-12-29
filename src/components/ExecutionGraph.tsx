@@ -340,39 +340,38 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
   const totalRealToolMs = run.tool_invocations.reduce((sum, t) => sum + (t.duration_ms ?? 0), 0);
 
   return (
-    <div className="cc-liquid-surface space-y-4 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] p-4 sm:p-5">
+    <div className="space-y-4 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-[var(--cc-text)]">
-            Execution visualizer &amp; tool timeline
+          <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
+            Step map &amp; timing
           </h3>
-          <p className="text-xs text-[var(--cc-text-secondary)]">
-            Inspect parallel specialist delegation paths and per-tool execution durations.
+          <p className="text-[12px] text-[var(--cc-text-secondary)]">
+            Tap any step to inspect what ran and how long it took.
           </p>
         </div>
         <LayoutGroup id={`graph-view-${run.id}`}>
           <div
             role="group"
-            aria-label="Visualizer display mode"
-            className="relative flex gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] p-1 shadow-[var(--cc-inset-shadow)]"
+            aria-label="View mode"
+            className="inline-flex gap-1 rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1"
           >
             {([
-              ['both', 'Combined'],
-              ['dag', 'Delegation DAG'],
-              ['timeline', 'Tool timeline'],
+              ['both', 'Both'],
+              ['dag', 'Flow'],
+              ['timeline', 'Timing'],
             ] as const).map(([key, label]) => {
               const isCurrent = viewMode === key;
               return (
-                <motion.button
+                <button
                   key={key}
                   type="button"
                   aria-pressed={isCurrent}
                   onClick={() => setViewMode(key)}
-                  whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-                  className={`relative whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
+                  className={`relative min-h-[44px] whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
                     isCurrent
                       ? 'font-semibold text-[var(--cc-primary-text)]'
-                      : 'text-[var(--cc-text)] hover:text-[var(--cc-accent)]'
+                      : 'text-[var(--cc-text)] hover:text-[var(--cc-text-secondary)]'
                   }`}
                 >
                   {isCurrent && (
@@ -382,13 +381,13 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                       transition={
                         shouldReduceMotion
                           ? { duration: 0 }
-                          : { type: 'spring', stiffness: 340, damping: 26, mass: 0.85 }
+                          : { type: 'spring', stiffness: 360, damping: 30 }
                       }
                       className="cc-liquid-pill-active absolute inset-0 rounded-full"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
-                </motion.button>
+                </button>
               );
             })}
           </div>

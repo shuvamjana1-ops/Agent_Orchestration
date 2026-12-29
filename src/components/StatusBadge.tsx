@@ -1,6 +1,5 @@
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { AlertTriangle } from 'lucide-react';
 import type { RunStatus } from '../types';
@@ -15,24 +14,24 @@ const STATUS_META: Record<
   }
 > = {
   queued: {
-    label: 'Queued',
+    label: 'Waiting',
     badgeVariant: 'neutral',
     dotVariant: 'neutral',
   },
   running: {
-    label: 'Running',
+    label: 'Working',
     badgeVariant: 'blue',
     dotVariant: 'accent',
     pulsing: true,
   },
   waiting_for_review: {
-    label: 'Waiting for review',
+    label: 'Needs review',
     badgeVariant: 'yellow',
     dotVariant: 'warning',
     pulsing: true,
   },
   succeeded: {
-    label: 'Succeeded',
+    label: 'Done',
     badgeVariant: 'green',
     dotVariant: 'success',
   },
@@ -83,10 +82,16 @@ export function ErrorNotice({
       description={recovery}
       endContent={
         onRetry ? (
-          <Button variant="secondary" size="sm" label="Retry" onClick={onRetry} />
+          <button
+            type="button"
+            onClick={onRetry}
+            className="apple-secondary-btn inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+          >
+            Try again
+          </button>
         ) : undefined
       }
-      className="border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]"
+      className="rounded-2xl border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]"
     />
   );
 }
@@ -95,19 +100,19 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div
       role="status"
-      aria-label="Loading items"
-      className="cc-liquid-surface space-y-3 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] p-5"
+      aria-label="Loading"
+      className="apple-surface space-y-4 rounded-3xl p-6"
     >
       {Array.from({ length: rows }).map((_, idx) => (
         <div
           key={idx}
-          className="flex flex-col gap-2.5 border-b border-[var(--cc-border-subtle)] pb-3 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-2 border-b border-[var(--cc-border-subtle)] pb-4 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="min-w-0 flex-1 space-y-2">
             <div className="h-4 w-2/3 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
             <div className="h-3 w-1/3 animate-pulse rounded-full bg-[var(--cc-skeleton-soft)]" />
           </div>
-          <div className="h-6 w-24 shrink-0 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
+          <div className="h-6 w-20 shrink-0 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
         </div>
       ))}
     </div>

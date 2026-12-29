@@ -10,12 +10,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
-/* ── Cherry Cola Design Tokens (Dark & Light) ───────────────────────────── */
+/* ── Existing Cherry Cola Palette (unchanged hex values) ────────────────── */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Core Brand & Surfaces */
   --cc-bg: #2B010B;
   --cc-surface: #540012;
   --cc-surface-alt: #3A000D;
@@ -38,44 +37,29 @@
 
   --cc-text: #FFE7EA;
   --cc-text-secondary: #FFB8C1;
-  --cc-text-muted: rgba(255, 231, 234, 0.78);
+  --cc-text-muted: rgba(255, 231, 234, 0.84);
   --cc-text-disabled: rgba(255, 231, 234, 0.48);
-  --cc-placeholder: rgba(255, 184, 193, 0.58);
+  --cc-placeholder: #FFB8C1;
 
   --cc-selection-bg: #D4193C;
   --cc-selection-text: #FFFFFF;
 
-  /* Ambient Glows & Liquid Glass */
-  --cc-glow: rgba(212, 25, 60, 0.42);
-  --cc-glow-soft: rgba(255, 107, 122, 0.2);
-  --cc-ambient-1: rgba(212, 25, 60, 0.2);
-  --cc-ambient-2: rgba(143, 0, 26, 0.28);
-  --cc-ambient-3: rgba(255, 107, 122, 0.08);
-  --cc-glass-bg: linear-gradient(155deg, rgba(84, 0, 18, 0.92), rgba(52, 0, 11, 0.88));
-  --cc-glass-sheen: linear-gradient(
-    115deg,
-    transparent 18%,
-    rgba(255, 231, 234, 0.16) 48%,
-    rgba(255, 107, 122, 0.1) 56%,
-    transparent 78%
-  );
-  --cc-liquid-pill-bg: linear-gradient(180deg, #E22347 0%, #D4193C 60%, #B51232 100%);
-  --cc-liquid-pill-shadow:
-    0 6px 20px -4px rgba(212, 25, 60, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(43, 1, 11, 0.35);
-  --cc-card-shadow:
-    0 12px 32px -18px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 231, 234, 0.06);
-  --cc-card-shadow-hover:
-    0 16px 36px -16px rgba(212, 25, 60, 0.28),
-    inset 0 1px 0 rgba(255, 231, 234, 0.1);
-  --cc-inset-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
-  --cc-overlay: rgba(20, 0, 5, 0.78);
+  --cc-glow: rgba(212, 25, 60, 0.25);
+  --cc-glow-soft: rgba(255, 107, 122, 0.12);
+  --cc-ambient-1: rgba(212, 25, 60, 0.08);
+  --cc-ambient-2: rgba(143, 0, 26, 0.12);
+  --cc-ambient-3: rgba(255, 107, 122, 0.04);
+  --cc-glass-bg: var(--cc-surface);
+  --cc-glass-sheen: none;
+  --cc-liquid-pill-bg: var(--cc-primary);
+  --cc-liquid-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  --cc-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+  --cc-card-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.2);
+  --cc-inset-shadow: none;
+  --cc-overlay: rgba(20, 0, 5, 0.72);
   --cc-skeleton: rgba(143, 0, 26, 0.52);
   --cc-skeleton-soft: rgba(143, 0, 26, 0.34);
 
-  /* Semantic States (Distinct from Brand Crimson) */
   --cc-success: #34D399;
   --cc-success-bg: rgba(13, 56, 41, 0.68);
   --cc-success-border: rgba(52, 211, 153, 0.58);
@@ -100,7 +84,6 @@
   --cc-error-text: #FFE7EA;
   --cc-error-icon: #FF6B7A;
 
-  /* Parallel DAG Lanes */
   --cc-lane-exec-bg: rgba(16, 41, 61, 0.42);
   --cc-lane-exec-border: rgba(125, 211, 252, 0.38);
   --cc-lane-exec-text: #BAE6FD;
@@ -108,7 +91,6 @@
   --cc-lane-res-border: rgba(52, 211, 153, 0.38);
   --cc-lane-res-text: #A7F3D0;
 
-  /* Timeline Bars */
   --cc-bar-ok-a: #10B981;
   --cc-bar-ok-b: #6EE7B7;
   --cc-bar-dedup-a: #0EA5E9;
@@ -120,28 +102,25 @@
   --cc-bar-timeout-a: #D97706;
   --cc-bar-timeout-b: #FF6B7A;
 
-  /* Brand Logo */
   --cc-logo-bg: #2B010B;
   --cc-logo-ring: #D4193C;
   --cc-logo-line: #FF6B7A;
   --cc-logo-node: #FFE7EA;
   --cc-logo-accent: #D4193C;
 
-  /* Button Surface Helper */
   --cc-btn-sec-bg: #3A000D;
   --cc-btn-sec-border: #8F001A;
   --cc-btn-sec-text: #FFE7EA;
   --cc-btn-sec-hover-bg: #6B0018;
   --cc-btn-sec-hover-border: #FF6B7A;
-  --cc-btn-shadow-dark: rgba(20, 0, 5, 0.55);
-  --cc-btn-highlight: rgba(255, 255, 255, 0.34);
+  --cc-btn-shadow-dark: rgba(20, 0, 5, 0.35);
+  --cc-btn-highlight: rgba(255, 255, 255, 0.16);
   --cc-btn-sheen-white: #FFFFFF;
 }
 
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Core Brand & Surfaces */
   --cc-bg: #FFE7EA;
   --cc-surface: #FFFFFF;
   --cc-surface-alt: #FFF4F6;
@@ -164,44 +143,29 @@
 
   --cc-text: #2B010B;
   --cc-text-secondary: #540012;
-  --cc-text-muted: rgba(43, 1, 11, 0.72);
+  --cc-text-muted: rgba(43, 1, 11, 0.8);
   --cc-text-disabled: rgba(43, 1, 11, 0.44);
-  --cc-placeholder: rgba(84, 0, 18, 0.55);
+  --cc-placeholder: #540012;
 
   --cc-selection-bg: #D4193C;
   --cc-selection-text: #FFFFFF;
 
-  /* Ambient Glows & Liquid Glass */
-  --cc-glow: rgba(212, 25, 60, 0.24);
-  --cc-glow-soft: rgba(143, 0, 26, 0.12);
-  --cc-ambient-1: rgba(212, 25, 60, 0.1);
-  --cc-ambient-2: rgba(255, 107, 122, 0.16);
-  --cc-ambient-3: rgba(143, 0, 26, 0.06);
-  --cc-glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.94), rgba(255, 240, 243, 0.9));
-  --cc-glass-sheen: linear-gradient(
-    115deg,
-    transparent 18%,
-    rgba(255, 255, 255, 0.72) 48%,
-    rgba(255, 107, 122, 0.14) 56%,
-    transparent 78%
-  );
-  --cc-liquid-pill-bg: linear-gradient(180deg, #E22347 0%, #D4193C 60%, #B51232 100%);
-  --cc-liquid-pill-shadow:
-    0 6px 18px -4px rgba(212, 25, 60, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 0 rgba(143, 0, 26, 0.28);
-  --cc-card-shadow:
-    0 8px 26px -14px rgba(84, 0, 18, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --cc-card-shadow-hover:
-    0 12px 30px -12px rgba(212, 25, 60, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --cc-inset-shadow: inset 0 1px 3px rgba(84, 0, 18, 0.14);
-  --cc-overlay: rgba(43, 1, 11, 0.48);
+  --cc-glow: rgba(212, 25, 60, 0.18);
+  --cc-glow-soft: rgba(143, 0, 26, 0.08);
+  --cc-ambient-1: rgba(212, 25, 60, 0.05);
+  --cc-ambient-2: rgba(255, 107, 122, 0.08);
+  --cc-ambient-3: rgba(143, 0, 26, 0.03);
+  --cc-glass-bg: var(--cc-surface);
+  --cc-glass-sheen: none;
+  --cc-liquid-pill-bg: var(--cc-primary);
+  --cc-liquid-pill-shadow: 0 1px 3px rgba(84, 0, 18, 0.18);
+  --cc-card-shadow: 0 2px 12px rgba(84, 0, 18, 0.08);
+  --cc-card-shadow-hover: 0 4px 16px rgba(84, 0, 18, 0.12);
+  --cc-inset-shadow: none;
+  --cc-overlay: rgba(43, 1, 11, 0.45);
   --cc-skeleton: rgba(143, 0, 26, 0.2);
   --cc-skeleton-soft: rgba(143, 0, 26, 0.12);
 
-  /* Semantic States */
   --cc-success: #047857;
   --cc-success-bg: #ECFDF5;
   --cc-success-border: rgba(4, 120, 87, 0.45);
@@ -226,7 +190,6 @@
   --cc-error-text: #2B010B;
   --cc-error-icon: #8F001A;
 
-  /* Parallel DAG Lanes */
   --cc-lane-exec-bg: #F0F9FF;
   --cc-lane-exec-border: rgba(3, 105, 161, 0.35);
   --cc-lane-exec-text: #0C4A6E;
@@ -234,7 +197,6 @@
   --cc-lane-res-border: rgba(4, 120, 87, 0.35);
   --cc-lane-res-text: #064E3B;
 
-  /* Timeline Bars */
   --cc-bar-ok-a: #059669;
   --cc-bar-ok-b: #34D399;
   --cc-bar-dedup-a: #0284C7;
@@ -246,27 +208,25 @@
   --cc-bar-timeout-a: #B45309;
   --cc-bar-timeout-b: #D4193C;
 
-  /* Brand Logo */
   --cc-logo-bg: #540012;
   --cc-logo-ring: #D4193C;
   --cc-logo-line: #FF6B7A;
   --cc-logo-node: #FFE7EA;
   --cc-logo-accent: #D4193C;
 
-  /* Button Surface Helper */
   --cc-btn-sec-bg: #FFFFFF;
   --cc-btn-sec-border: rgba(143, 0, 26, 0.35);
   --cc-btn-sec-text: #2B010B;
   --cc-btn-sec-hover-bg: #FFF4F6;
   --cc-btn-sec-hover-border: #8F001A;
-  --cc-btn-shadow-dark: rgba(84, 0, 18, 0.28);
-  --cc-btn-highlight: rgba(255, 255, 255, 0.48);
+  --cc-btn-shadow-dark: rgba(84, 0, 18, 0.22);
+  --cc-btn-highlight: rgba(255, 255, 255, 0.32);
   --cc-btn-sheen-white: #FFFFFF;
 }
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
 
   --color-cherry-bg: var(--cc-bg);
   --color-cherry-surface: var(--cc-surface);
@@ -279,7 +239,7 @@
   --color-cherry-secondary: var(--cc-text-secondary);
 }
 
-/* Sync Astryx design tokens directly to Cherry Cola CSS variables */
+/* Sync Astryx design tokens directly to existing palette variables */
 [data-astryx-theme="neutral"] {
   color-scheme: inherit;
   --color-background-body: var(--cc-bg);
@@ -381,9 +341,10 @@
   body {
     background-color: var(--cc-bg);
     color: var(--cc-text);
-    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
-    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms ease;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   ::selection {
@@ -403,284 +364,30 @@
   outline-offset: 2px;
 }
 
-/* ── Smooth Liquid Surfaces & Ambient Glow ──────────────────────────────── */
-.cc-liquid-canvas {
-  position: relative;
-  isolation: isolate;
-  background-color: var(--cc-bg);
-  color: var(--cc-text);
-  overflow-x: clip;
-}
-
-.cc-liquid-canvas::before {
-  content: "";
-  position: fixed;
-  inset: -12%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(46% 42% at 18% 12%, var(--cc-ambient-1), transparent 68%),
-    radial-gradient(40% 38% at 86% 18%, var(--cc-ambient-2), transparent 66%),
-    radial-gradient(50% 44% at 60% 92%, var(--cc-ambient-3), transparent 72%);
-  filter: blur(28px);
-  transform: translate3d(0, 0, 0) scale(1);
-  animation: cc-liquid-drift 18s ease-in-out infinite alternate;
-  will-change: transform, opacity;
-}
-
-@keyframes cc-liquid-drift {
-  0% {
-    transform: translate3d(-2%, -1%, 0) scale(1);
-    opacity: 0.92;
-  }
-  50% {
-    transform: translate3d(2%, 1.5%, 0) scale(1.06);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(-1%, 2%, 0) scale(1.02);
-    opacity: 0.94;
-  }
-}
-
-.cc-liquid-surface {
-  position: relative;
-  background-image: var(--cc-glass-bg);
-  box-shadow: var(--cc-card-shadow);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
-  transition: box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.cc-liquid-pill-active {
-  background: var(--cc-liquid-pill-bg);
-  box-shadow: var(--cc-liquid-pill-shadow);
-}
-
-.cc-liquid-pill-active::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: var(--cc-glass-sheen);
-  opacity: 0.72;
-}
-
-.cc-liquid-shine {
-  position: relative;
-  overflow: hidden;
-}
-
-.cc-liquid-shine::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--cc-glass-sheen);
-  transform: translateX(-110%);
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.cc-liquid-shine:hover::before {
-  transform: translateX(110%);
-}
-
-/* Rounded pill primary buttons inside Astryx */
-[data-astryx-theme="neutral"] button[data-variant="primary"],
-[data-astryx-theme="neutral"] a[data-variant="primary"] {
-  border-radius: 9999px;
-  background: var(--cc-liquid-pill-bg);
-  color: var(--cc-primary-text);
-  box-shadow: var(--cc-liquid-pill-shadow);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 180ms ease;
-}
-
-[data-astryx-theme="neutral"] button[data-variant="primary"]:not(:disabled):hover,
-[data-astryx-theme="neutral"] a[data-variant="primary"]:hover {
-  background: var(--cc-primary-hover);
-  box-shadow: 0 8px 24px -4px var(--cc-glow), inset 0 1px 0 var(--cc-btn-highlight);
-  transform: translateY(-1px);
-}
-
-[data-astryx-theme="neutral"] button[data-variant="primary"]:not(:disabled):active {
-  background: var(--cc-primary-active);
-  transform: translateY(0) scale(0.98);
-}
-
-[data-astryx-theme="neutral"] button[data-variant="primary"]:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  box-shadow: none;
-}
-
-[data-astryx-theme="neutral"] button[data-variant="secondary"] {
-  border-radius: 9999px;
-  border-color: var(--cc-btn-sec-border);
-  background-color: var(--cc-btn-sec-bg);
-  color: var(--cc-btn-sec-text);
-  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-[data-astryx-theme="neutral"] button[data-variant="secondary"]:not(:disabled):hover {
-  background-color: var(--cc-btn-sec-hover-bg);
-  border-color: var(--cc-btn-sec-hover-border);
-}
-
-/* ── Cherry Cola Liquid Pill Generate / Submit Button ───────────────────── */
-.threeui-gen-wrapper {
-  position: relative;
-  display: inline-flex;
-  padding: 4px;
-  isolation: isolate;
-}
-
-.threeui-gen-btn {
-  --border-radius: 9999px;
-  --padding: 4px;
-  --transition: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  position: relative;
-  overflow: hidden;
-  user-select: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0.65rem 1.5rem;
-  background: var(--cc-liquid-pill-bg);
-  color: var(--cc-primary-text);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.01em;
-  box-shadow:
-    inset 0 1px 1px var(--cc-btn-highlight),
-    inset 0 -8px 14px var(--cc-btn-shadow-dark),
-    0 6px 22px -4px var(--cc-glow);
-  border: 1px solid rgba(255, 107, 122, 0.45);
-  border-radius: var(--border-radius);
-  cursor: pointer;
-  transition:
-    transform var(--transition),
-    box-shadow var(--transition),
-    border-color var(--transition),
-    background var(--transition);
-}
-
-.threeui-gen-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-  box-shadow: none;
-}
-
-.threeui-gen-btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: var(--cc-glass-sheen);
-  transform: translateX(-115%);
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.threeui-gen-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background-image: linear-gradient(
-    0deg,
-    rgba(255, 255, 255, 0.24),
-    transparent 45%
-  );
-  opacity: 0;
-  transition: opacity var(--transition);
-}
-
-.threeui-gen-letter {
-  position: relative;
-  display: inline-block;
-  color: var(--cc-primary-text);
-  transition: opacity var(--transition), transform var(--transition);
-}
-
-.threeui-gen-svg {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  margin-right: 0.5rem;
-  fill: var(--cc-primary-text);
-  filter: drop-shadow(0 0 4px rgba(255, 231, 234, 0.4));
-  transition: transform var(--transition), opacity var(--transition);
-}
-
-.threeui-gen-txt-wrapper {
-  position: relative;
-  display: grid;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.threeui-gen-txt-1,
-.threeui-gen-txt-2 {
-  grid-area: 1 / 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.threeui-gen-txt-2 {
-  opacity: 0;
-}
-
-.threeui-gen-btn[data-loading="true"] .threeui-gen-txt-1 {
-  opacity: 0;
-}
-
-.threeui-gen-btn[data-loading="true"] .threeui-gen-txt-2 {
-  opacity: 1;
-}
-
-.threeui-gen-btn:not(:disabled):hover {
-  border-color: var(--cc-btn-sheen-white);
-  background: var(--cc-primary-hover);
-  box-shadow:
-    inset 0 1px 1px var(--cc-btn-highlight),
-    inset 0 -8px 14px var(--cc-btn-shadow-dark),
-    0 10px 28px -4px var(--cc-glow);
-  transform: translateY(-1px);
-}
-
-.threeui-gen-btn:not(:disabled):hover::before {
-  transform: translateX(115%);
-}
-
-.threeui-gen-btn:not(:disabled):hover::after {
-  opacity: 0.5;
-}
-
-.threeui-gen-btn:not(:disabled):active {
-  background: var(--cc-primary-active);
-  transform: translateY(0) scale(0.98);
-}
-
-.threeui-gen-btn:focus-visible {
-  outline: 2px solid var(--cc-border-focus);
-  outline-offset: 3px;
-}
-
-/* ── Scoped Apple-inspired calm utilities (preview screen only) ────────── */
+/* ── Calm Apple-inspired Surfaces & Controls ────────────────────────────── */
 .apple-screen {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
   letter-spacing: -0.011em;
 }
 
-.apple-surface {
+.cc-liquid-canvas {
+  position: relative;
+  background-color: var(--cc-bg);
+  color: var(--cc-text);
+  overflow-x: clip;
+}
+
+.apple-surface,
+.cc-liquid-surface {
   background-color: var(--cc-surface);
   border: 1px solid var(--cc-border-subtle);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--cc-card-shadow);
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.cc-liquid-pill-active {
+  background-color: var(--cc-primary);
+  box-shadow: var(--cc-liquid-pill-shadow);
 }
 
 .apple-primary-btn {
@@ -707,11 +414,74 @@
   cursor: not-allowed;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cc-liquid-canvas::before {
-    animation: none;
-  }
+.apple-secondary-btn {
+  background-color: var(--cc-surface-alt);
+  color: var(--cc-text);
+  border: 1px solid var(--cc-border-subtle);
+  transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
 
+.apple-secondary-btn:not(:disabled):hover {
+  background-color: var(--cc-surface-hover);
+  border-color: var(--cc-border-focus);
+}
+
+.apple-secondary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Consistent calm buttons inside Astryx */
+[data-astryx-theme="neutral"] button[data-variant="primary"],
+[data-astryx-theme="neutral"] a[data-variant="primary"] {
+  min-height: 44px;
+  border-radius: 9999px;
+  background-color: var(--cc-primary);
+  color: var(--cc-primary-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-astryx-theme="neutral"] button[data-variant="primary"]:not(:disabled):hover,
+[data-astryx-theme="neutral"] a[data-variant="primary"]:hover {
+  background-color: var(--cc-primary-hover);
+}
+
+[data-astryx-theme="neutral"] button[data-variant="primary"]:not(:disabled):active {
+  background-color: var(--cc-primary-active);
+  transform: scale(0.985);
+}
+
+[data-astryx-theme="neutral"] button[data-variant="primary"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+[data-astryx-theme="neutral"] button[data-variant="secondary"],
+[data-astryx-theme="neutral"] button[data-variant="ghost"] {
+  min-height: 44px;
+  border-radius: 9999px;
+}
+
+[data-astryx-theme="neutral"] button[data-variant="secondary"] {
+  border-color: var(--cc-btn-sec-border);
+  background-color: var(--cc-btn-sec-bg);
+  color: var(--cc-btn-sec-text);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+[data-astryx-theme="neutral"] button[data-variant="secondary"]:not(:disabled):hover {
+  background-color: var(--cc-btn-sec-hover-bg);
+  border-color: var(--cc-btn-sec-hover-border);
+}
+
+[data-astryx-theme="neutral"] button[data-variant="destructive"] {
+  min-height: 44px;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {

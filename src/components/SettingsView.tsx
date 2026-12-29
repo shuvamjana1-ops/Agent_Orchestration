@@ -1,126 +1,175 @@
+import { useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
-import { Card } from '@astryxdesign/core/Card';
-import { Heading } from '@astryxdesign/core/Heading';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { Text } from '@astryxdesign/core/Text';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronDown } from 'lucide-react';
 import type { PublicSettings } from '../types';
 import { ListSkeleton } from './StatusBadge';
+
+const PROVIDER_NAMES: Record<string, string> = {
+  openai: 'OpenAI',
+  gemini: 'Gemini',
+  groq: 'Groq',
+  openrouter: 'OpenRouter',
+};
 
 export function SettingsView({
   settings,
   health,
 }: {
   settings: PublicSettings | null;
-  health: { status: string; dependencies: Record<string, { status: string; detail: string }> } | null;
+  health: {
+    status: string;
+    dependencies: Record<string, { status: string; detail: string }>;
+  } | null;
 }) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
+
   if (!settings) {
     return <ListSkeleton rows={4} />;
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <Heading level={1} className="text-2xl font-semibold tracking-tight text-[var(--cc-text)]">
+    <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-6">
+      <header className="space-y-1">
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
           Settings
-        </Heading>
-        <Text color="secondary" className="mt-1 block text-sm text-[var(--cc-text-secondary)]">
-          Provider availability, allowlisted tools, and enforced run budgets. API keys are configured strictly via server environment variables outside the UI.
-        </Text>
-      </div>
+        </h1>
+        <p className="text-[15px] text-[var(--cc-text-secondary)]">
+          Connected AI services, limits, and system status. API keys are managed securely on the server.
+        </p>
+      </header>
 
-      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
-          Runtime &amp; dependency status
-        </Heading>
-        <Text color="secondary" className="mt-1 block text-xs text-[var(--cc-text-secondary)]">
-          {settings.runtime_label}
-        </Text>
-        <div className="mt-3 divide-y divide-[var(--cc-border-subtle)]">
-          {Object.entries(health?.dependencies ?? {}).map(([dep, info]) => (
-            <div key={dep} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-              <span className="font-mono text-xs font-medium text-[var(--cc-accent)]">{dep}</span>
-              <span className="text-xs text-[var(--cc-text-muted)]">{info.detail}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
-          Model providers
-        </Heading>
-        <div className="mt-3 divide-y divide-[var(--cc-border-subtle)]">
+      {/* Primary settings section: AI services */}
+      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+        <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">AI services</h2>
+        <div className="mt-4 divide-y divide-[var(--cc-border-subtle)]">
           {Object.entries(settings.providers).map(([name, info]) => (
-            <div key={name} className="flex flex-wrap items-start justify-between gap-2 py-3">
-              <div>
-                <p className="text-sm font-medium text-[var(--cc-text)]">
-                  <span>
-                    {name === 'openai'
-                      ? 'OpenAI'
-                      : name === 'gemini'
-                        ? 'Gemini'
-                        : name === 'groq'
-                          ? 'Groq'
-                          : name === 'openrouter'
-                            ? 'OpenRouter'
-                            : name}
-                  </span>{' '}
-                  <span className="font-mono text-xs font-normal text-[var(--cc-accent)]">
-                    ({info.default_model})
+            <div key={name} className="flex flex-wrap items-start justify-between gap-3 py-4">
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-[15px] font-medium text-[var(--cc-text)]">
+                  {PROVIDER_NAMES[name] ?? name}{' '}
+                  <span className="font-normal text-[var(--cc-text-secondary)]">
+                    · {info.default_model}
                   </span>
                 </p>
-                {info.models && info.models.length > 1 && (
-                  <p className="mt-0.5 font-mono text-[11px] text-[var(--cc-text-muted)]">
-                    Models: {info.models.join(', ')}
-                  </p>
+                {info.reason && (
+                  <p className="text-[13px] text-[var(--cc-text-secondary)]">{info.reason}</p>
                 )}
-                {info.reason && <p className="mt-0.5 text-xs text-[var(--cc-text-secondary)]">{info.reason}</p>}
               </div>
               <Badge
                 variant={info.configured ? 'green' : 'yellow'}
-                label={info.configured ? 'Available' : 'Not configured'}
+                label={info.configured ? 'Ready' : 'Needs setup'}
                 icon={
                   <StatusDot
                     variant={info.configured ? 'success' : 'warning'}
-                    label={info.configured ? 'Available' : 'Not configured'}
+                    label={info.configured ? 'Ready' : 'Needs setup'}
                   />
                 }
               />
             </div>
           ))}
         </div>
-      </Card>
+      </section>
 
-      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
-          Allowlisted low-risk tools
-        </Heading>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {settings.tools.map((tool) => (
-            <div key={tool.name} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <code className="font-mono text-xs font-semibold text-[var(--cc-accent)]">{tool.name}</code>
-                <span className="text-xs capitalize text-[var(--cc-text-secondary)]">{tool.risk_level} risk</span>
-              </div>
-              <p className="mt-1.5 text-xs text-[var(--cc-text-muted)]">{tool.description}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-        <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
-          Enforced run budgets
-        </Heading>
-        <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {/* Clean safety limits summary */}
+      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+        <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">Safety limits</h2>
+        <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
           {Object.entries(settings.budgets).map(([key, val]) => (
-            <div key={key} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3">
-              <dt className="font-mono text-[11px] text-[var(--cc-accent)]">{key}</dt>
-              <dd className="mt-0.5 text-base font-semibold tabular-nums text-[var(--cc-text)]">{val}</dd>
+            <div key={key} className="space-y-1 py-2">
+              <dt className="text-[12px] text-[var(--cc-text-secondary)]">
+                {key.replaceAll('_', ' ')}
+              </dt>
+              <dd className="text-[20px] font-semibold tabular-nums text-[var(--cc-text)]">
+                {val}
+              </dd>
             </div>
           ))}
         </dl>
-      </Card>
+      </section>
+
+      {/* Technical details tucked neatly into a collapsible menu */}
+      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+        <button
+          type="button"
+          aria-expanded={showAdvanced}
+          aria-controls="advanced-settings-panel"
+          onClick={() => setShowAdvanced((prev) => !prev)}
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+        >
+          <span>System status &amp; allowed actions</span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[var(--cc-text-secondary)] transition-transform duration-200 ${
+              showAdvanced ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        <AnimatePresence initial={false}>
+          {showAdvanced && (
+            <motion.div
+              id="advanced-settings-panel"
+              initial={shouldReduceMotion ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, height: 0 }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0 }
+                  : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+              }
+              className="overflow-hidden"
+            >
+              <div className="space-y-6 border-t border-[var(--cc-border-subtle)] pt-6">
+                <div className="space-y-2">
+                  <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
+                    System status
+                  </h3>
+                  <p className="text-[13px] text-[var(--cc-text-secondary)]">
+                    {settings.runtime_label}
+                  </p>
+                  <div className="divide-y divide-[var(--cc-border-subtle)]">
+                    {Object.entries(health?.dependencies ?? {}).map(([dep, info]) => (
+                      <div
+                        key={dep}
+                        className="flex flex-wrap items-center justify-between gap-2 py-3 text-[13px]"
+                      >
+                        <span className="font-mono font-medium text-[var(--cc-text)]">{dep}</span>
+                        <span className="text-[var(--cc-text-secondary)]">{info.detail}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-6">
+                  <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
+                    Allowed low-risk actions
+                  </h3>
+                  <div className="divide-y divide-[var(--cc-border-subtle)]">
+                    {settings.tools.map((tool) => (
+                      <div key={tool.name} className="space-y-1 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[13px] font-medium text-[var(--cc-text)]">
+                            {tool.name}
+                          </span>
+                          <span className="text-[12px] capitalize text-[var(--cc-text-secondary)]">
+                            {tool.risk_level} risk
+                          </span>
+                        </div>
+                        <p className="text-[13px] text-[var(--cc-text-secondary)]">
+                          {tool.description}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
     </div>
   );
 }

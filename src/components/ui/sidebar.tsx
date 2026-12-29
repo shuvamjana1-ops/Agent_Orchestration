@@ -17,7 +17,6 @@ interface SidebarContextProps {
   open: boolean;
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   animate: boolean;
-  layoutId: string;
 }
 
 const SidebarContext = createContext<SidebarContextProps | undefined>(undefined);
@@ -35,13 +34,11 @@ export const SidebarProvider = ({
   open: openProp,
   setOpen: setOpenProp,
   animate = true,
-  layoutId = 'sidebar-nav',
 }: {
   children: React.ReactNode;
   open?: boolean;
   setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
   animate?: boolean;
-  layoutId?: string;
 }) => {
   const [openState, setOpenState] = useState(false);
 
@@ -49,7 +46,7 @@ export const SidebarProvider = ({
   const setOpen = setOpenProp !== undefined ? setOpenProp : setOpenState;
 
   return (
-    <SidebarContext.Provider value={{ open, setOpen, animate, layoutId }}>
+    <SidebarContext.Provider value={{ open, setOpen, animate }}>
       {children}
     </SidebarContext.Provider>
   );
@@ -89,17 +86,17 @@ export const DesktopSidebar = ({
 }: React.ComponentProps<typeof motion.div>) => {
   const { open, setOpen, animate } = useSidebar();
   return (
-    <LayoutGroup id="desktop-sidebar-liquid">
+    <LayoutGroup id="desktop-sidebar-nav">
       <motion.div
         className={cn(
-          'cc-liquid-surface hidden h-screen shrink-0 border-r border-[var(--cc-border)] bg-[var(--cc-surface)] px-3 py-5 md:sticky md:top-0 md:flex md:flex-col',
+          'hidden h-screen shrink-0 border-r border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] px-3 py-6 md:sticky md:top-0 md:flex md:flex-col',
           className,
         )}
         initial={false}
         animate={{
-          width: animate ? (open ? '268px' : '72px') : '268px',
+          width: animate ? (open ? '248px' : '72px') : '248px',
         }}
-        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         {...props}
@@ -120,16 +117,16 @@ export const MobileSidebar = ({
   return (
     <div
       className={cn(
-        'cc-liquid-surface flex h-14 w-full flex-row items-center justify-between border-b border-[var(--cc-border)] bg-[var(--cc-surface)] px-4 md:hidden',
+        'flex h-16 w-full flex-row items-center justify-between border-b border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] px-4 md:hidden',
       )}
       {...props}
     >
       <div className="min-w-0">{mobileHeader}</div>
       <button
         type="button"
-        aria-label="Open navigation menu"
+        aria-label="Open menu"
         onClick={() => setOpen(!open)}
-        className="z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:text-[var(--cc-accent)]"
+        className="z-20 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
       >
         <Menu className="h-5 w-5" aria-hidden="true" />
       </button>
@@ -139,10 +136,7 @@ export const MobileSidebar = ({
             initial={{ x: '-100%', opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: '-100%', opacity: 0 }}
-            transition={{
-              duration: 0.28,
-              ease: [0.22, 1, 0.36, 1],
-            }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
               'fixed inset-0 z-[100] flex h-full w-full flex-col justify-between bg-[var(--cc-surface)] p-6 text-[var(--cc-text)]',
               className,
@@ -150,13 +144,13 @@ export const MobileSidebar = ({
           >
             <button
               type="button"
-              aria-label="Close navigation menu"
-              className="absolute right-5 top-5 z-50 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] hover:border-[var(--cc-border-focus)] hover:text-[var(--cc-accent)]"
+              aria-label="Close menu"
+              className="absolute right-4 top-4 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] hover:border-[var(--cc-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
               onClick={() => setOpen(false)}
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
-            <LayoutGroup id="mobile-sidebar-liquid">{children}</LayoutGroup>
+            <LayoutGroup id="mobile-sidebar-nav">{children}</LayoutGroup>
           </motion.div>
         )}
       </AnimatePresence>
@@ -179,12 +173,12 @@ export const SidebarLink = ({
     <>
       {isActive && (
         <motion.span
-          layoutId="sidebar-active-liquid-pill"
+          layoutId="sidebar-active-pill"
           aria-hidden="true"
           transition={
             shouldReduceMotion
               ? { duration: 0 }
-              : { type: 'spring', stiffness: 320, damping: 26, mass: 0.85 }
+              : { type: 'spring', stiffness: 360, damping: 30 }
           }
           className="cc-liquid-pill-active pointer-events-none absolute inset-0 rounded-full"
         />
@@ -192,7 +186,7 @@ export const SidebarLink = ({
       <span className="relative z-10 flex shrink-0 items-center justify-center">
         {link.icon}
         {!open && animate && typeof link.badge === 'number' && link.badge > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--cc-primary)] px-1 text-[10px] font-bold text-[var(--cc-primary-text)] shadow-sm">
+          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--cc-primary)] px-1 text-[10px] font-semibold text-[var(--cc-primary-text)]">
             {link.badge}
           </span>
         )}
@@ -203,14 +197,14 @@ export const SidebarLink = ({
           display: animate ? (open ? 'inline-flex' : 'none') : 'inline-flex',
           opacity: animate ? (open ? 1 : 0) : 1,
         }}
-        transition={{ duration: 0.16 }}
-        className="relative z-10 min-w-0 flex-1 items-center justify-between gap-2 whitespace-pre text-sm transition-transform duration-150 group-hover/sidebar:translate-x-0.5"
+        transition={{ duration: 0.14 }}
+        className="relative z-10 min-w-0 flex-1 items-center justify-between gap-2 whitespace-nowrap text-[14px]"
       >
         <span className="truncate">{link.label}</span>
         {typeof link.badge === 'number' && link.badge > 0 && (
           <span
             className={cn(
-              'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+              'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
               isActive
                 ? 'bg-[var(--cc-primary-text)]/20 text-[var(--cc-primary-text)]'
                 : 'bg-[var(--cc-primary)] text-[var(--cc-primary-text)]',
@@ -224,11 +218,11 @@ export const SidebarLink = ({
   );
 
   const classes = cn(
-    'group/sidebar relative flex w-full items-center gap-3 rounded-full border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]',
+    'group/sidebar relative flex min-h-[44px] w-full items-center gap-3 rounded-full px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]',
     open || !animate ? 'justify-start' : 'justify-center',
     isActive
-      ? 'border-transparent font-semibold text-[var(--cc-primary-text)]'
-      : 'border-transparent text-[var(--cc-text)] hover:border-[var(--cc-border)] hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)]',
+      ? 'font-semibold text-[var(--cc-primary-text)]'
+      : 'font-medium text-[var(--cc-text)] hover:bg-[var(--cc-surface-hover)]',
     className,
   );
 

@@ -1,23 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Heading } from '@astryxdesign/core/Heading';
 import { Spinner } from '@astryxdesign/core/Spinner';
-import { Text } from '@astryxdesign/core/Text';
 import {
-  Activity,
   ArrowLeft,
-  Ban,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   RefreshCw,
-  RotateCcw,
 } from 'lucide-react';
-import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { api, ApiError } from '../api';
 import { formatDuration } from '../orchestrator/engine';
 import type { RunEvent, RunRecord } from '../types';
@@ -40,6 +32,7 @@ export function RunsView({
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [expandedEvents, setExpandedEvents] = useState<Record<string, boolean>>({});
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const shouldReduceMotion = useReducedMotion();
@@ -50,7 +43,7 @@ export function RunsView({
       setRuns(list);
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to load runs.');
+      setError(err instanceof ApiError ? err.message : 'Could not load your history.');
     } finally {
       setLoading(false);
     }
@@ -62,7 +55,7 @@ export function RunsView({
       setDetail(run);
       setEvents(evs);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to load run detail.');
+      setError(err instanceof ApiError ? err.message : 'Could not open this task.');
     }
   };
 
@@ -71,6 +64,7 @@ export function RunsView({
   }, [filter]);
 
   useEffect(() => {
+    setShowDetails(false);
     if (!selectedRunId) {
       setDetail(null);
       setEvents([]);
@@ -98,7 +92,7 @@ export function RunsView({
       setDetail(updated);
       await Promise.all([loadList(), loadDetail(id)]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not cancel run.');
+      setError(err instanceof ApiError ? err.message : 'Could not stop this task.');
     }
   };
 
@@ -108,446 +102,442 @@ export function RunsView({
       setDetail(updated);
       await Promise.all([loadList(), loadDetail(id)]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not retry run.');
+      setError(err instanceof ApiError ? err.message : 'Could not try again.');
     }
   };
 
   if (selectedRunId && detail) {
+    const canStop =
+      detail.status === 'queued' ||
+      detail.status === 'running' ||
+      detail.status === 'waiting_for_review';
+
     return (
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
-            label="Back to runs"
+      <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-4">
+        {/* Obvious back navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
             onClick={() => onSelectRun(null)}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            {(detail.status === 'queued' ||
-              detail.status === 'running' ||
-              detail.status === 'waiting_for_review') && (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
-                label="Cancel run"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-3 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Back to history</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {canStop && (
+              <button
+                type="button"
                 onClick={() => handleCancel(detail.id)}
-              />
+                className="apple-secondary-btn inline-flex min-h-[44px] items-center rounded-full px-4 text-[13px] font-medium"
+              >
+                Stop task
+              </button>
             )}
-            {detail.status === 'failed' && (
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
-                label="Retry run"
-                onClick={() => handleRetry(detail.id)}
-              />
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-              label="Refresh"
+            <button
+              type="button"
               onClick={() => loadDetail(detail.id)}
-            />
+              aria-label="Refresh task"
+              className="apple-secondary-btn inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 text-[13px] font-medium"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
 
         {error && <ErrorNotice message={error} />}
 
-        {(detail.status === 'queued' || detail.status === 'running') && (
-          <Banner
-            status="info"
-            container="card"
-            title={detail.status === 'queued' ? 'Queued in background' : 'Running in background'}
-            description="Your run is progressing automatically and updating every second. You can leave this page or click Cancel run to stop it safely."
-          />
-        )}
-
-        <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        {/* Main calm summary card */}
+        <section className="apple-surface space-y-6 rounded-3xl p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 flex-1 space-y-2">
-              <Heading level={1} className="text-lg font-semibold text-[var(--cc-text)]">
+              <h1 className="text-[22px] font-semibold leading-snug tracking-tight text-[var(--cc-text)]">
                 {detail.task_title}
-              </Heading>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--cc-text-secondary)]">
-                <span className="font-mono">run:{detail.id}</span>
-                <span className="font-mono">thread:{detail.thread_id}</span>
-                {detail.checkpoint_id && <span className="font-mono">ckpt:{detail.checkpoint_id}</span>}
-                <span>Provider: {detail.provider} ({detail.model})</span>
-                <span className="tabular-nums">Duration: {formatDuration(detail.started_at, detail.completed_at)}</span>
-                <span className="tabular-nums">Calls: {detail.model_calls} model / {detail.tool_calls} tool</span>
-              </div>
+              </h1>
+              <p className="text-[13px] tabular-nums text-[var(--cc-text-secondary)]">
+                {new Date(detail.created_at).toLocaleString()} ·{' '}
+                {detail.status === 'running' || detail.status === 'queued'
+                  ? 'Working now'
+                  : formatDuration(detail.started_at, detail.completed_at)}
+              </p>
             </div>
             <StatusBadge status={detail.status} />
           </div>
 
-          <div className="mt-3 space-y-2.5">
-            {detail.status === 'queued' && (
-              <Banner
-                status="info"
-                container="section"
-                title="Queued for execution"
-                description="Waiting for background supervisor worker to start this run."
-              />
-            )}
-            {detail.status === 'running' && (
-              <Banner
-                status="info"
-                container="section"
-                icon={<Spinner size="sm" />}
-                title="Supervisor executing"
-                description="Planning steps, checking tool allowlists, or synthesizing the final response."
-              />
-            )}
-            {detail.deterministic_mode && (
-              <Banner
-                status={detail.fallback_reason ? 'warning' : 'info'}
-                container="section"
-                title={
-                  detail.fallback_reason
-                    ? 'Demo fallback active (live provider quota reached)'
-                    : detail.simulate_tool_failure || detail.request_unknown_tool
-                      ? 'Deterministic test mode'
-                      : 'Demo fallback mode'
-                }
-                description={
-                  detail.fallback_reason
-                    ? `Live provider '${detail.provider}' hit a rate limit or quota error, so this run used safe deterministic planning and verified tool outputs. (${detail.fallback_reason})`
-                    : detail.simulate_tool_failure || detail.request_unknown_tool
-                      ? 'Skipped live LLM calls so the policy and human-in-the-loop review checkpoint can be exercised deterministically.'
-                      : 'Completed using bounded deterministic planning and verified tool outputs.'
-                }
-              />
-            )}
-            {!detail.memory_enabled ? (
-              <Banner
-                status="info"
-                container="section"
-                title="Memory disabled for this run"
-                description="No past context was retrieved from scoped long-term memory."
-              />
-            ) : (
-              detail.matched_memory_ids.length > 0 && (
-                <Text color="secondary" className="block text-xs text-[var(--cc-text-secondary)]">
-                  Matched scoped memory (<span className="font-mono">{detail.memory_scope}</span>):{' '}
-                  <span className="font-mono">{detail.matched_memory_ids.join(', ')}</span>
-                </Text>
-              )
-            )}
-            {detail.active_review_id && (
-              <Banner
-                status="warning"
-                container="section"
-                title="Paused at checkpoint awaiting human review"
-                description="Execution stopped safely. Inspect the pause reason and record a decision to resume or reject."
-                endContent={
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    label="Open review inbox"
-                    onClick={onOpenReviewInbox}
-                  />
-                }
-              />
-            )}
-          </div>
-        </Card>
+          {(detail.status === 'queued' || detail.status === 'running') && (
+            <Banner
+              status="info"
+              container="section"
+              icon={<Spinner size="sm" />}
+              title={detail.status === 'queued' ? 'Waiting to start' : 'Working on this now'}
+              description="This page updates automatically. You can leave anytime and check back later."
+            />
+          )}
 
-        {detail.final_result && (
-          <section
-            aria-labelledby="final-answer-heading"
-            className="rounded-2xl border border-[var(--cc-success-border)] bg-[var(--cc-success-bg)] p-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cc-success-border)]/50 pb-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-[var(--cc-success-icon)]" aria-hidden="true" />
-                <Heading level={2} id="final-answer-heading" className="text-base font-semibold text-[var(--cc-text)]">
-                  Final answer
-                </Heading>
-              </div>
-              <Badge variant="green" label="Verified output" />
-            </div>
-            <div className="mt-3.5">
+          {detail.active_review_id && (
+            <Banner
+              status="warning"
+              container="section"
+              title="Waiting for your approval"
+              description="We paused safely before continuing. Open Needs review to decide what happens next."
+              endContent={
+                <button
+                  type="button"
+                  onClick={onOpenReviewInbox}
+                  className="apple-primary-btn inline-flex min-h-[44px] items-center rounded-full px-5 text-[13px] font-semibold"
+                >
+                  Review now
+                </button>
+              }
+            />
+          )}
+
+          {detail.status === 'failed' && detail.error_summary && (
+            <ErrorNotice
+              message={detail.error_summary}
+              recovery="You can try running this task again, or open Technical details below to see what happened."
+              onRetry={() => handleRetry(detail.id)}
+            />
+          )}
+
+          {detail.status !== 'failed' && detail.error_summary && (
+            <ErrorNotice message={detail.error_summary} />
+          )}
+
+          {/* Answer shown front and center */}
+          {detail.final_result && (
+            <div className="space-y-3 border-t border-[var(--cc-border-subtle)] pt-6">
+              <h2 className="text-[14px] font-semibold text-[var(--cc-text)]">Answer</h2>
               <FormattedOutput text={detail.final_result} />
             </div>
-          </section>
-        )}
+          )}
 
-        {detail.error_summary && (
-          <ErrorNotice
-            message={detail.error_summary}
-            recovery={
-              detail.status === 'failed'
-                ? 'Review the intermediate activity below or click Retry run if eligible.'
-                : undefined
-            }
-          />
-        )}
+          {detail.deterministic_mode && (
+            <p className="text-[12px] text-[var(--cc-text-secondary)]">
+              {detail.fallback_reason
+                ? 'Backup mode was used because the live AI service reached its limit.'
+                : detail.simulate_tool_failure || detail.request_unknown_tool
+                  ? 'Ran in test mode to verify safety pause behavior.'
+                  : 'Completed in backup mode.'}
+            </p>
+          )}
 
-        <div className="border-t border-[var(--cc-border-subtle)] pt-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <Heading level={2} className="text-sm font-semibold text-[var(--cc-accent)]">
-              Intermediate agent activity
-            </Heading>
-            <span className="text-xs text-[var(--cc-text-secondary)]">
-              Supervisor plan, tool outputs, and trace events
-            </span>
-          </div>
+          {/* Secondary / technical activity neatly tucked in an expandable menu */}
+          <div className="border-t border-[var(--cc-border-subtle)] pt-4">
+            <button
+              type="button"
+              aria-expanded={showDetails}
+              aria-controls="task-technical-details"
+              onClick={() => setShowDetails((prev) => !prev)}
+              className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+            >
+              <span>Technical details</span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                  showDetails ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
 
-          <div className="mb-5">
-            <ExecutionGraph run={detail} events={events} />
-          </div>
-
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-              <Heading level={3} className="text-sm font-semibold text-[var(--cc-text)]">
-                Bounded supervisor plan
-              </Heading>
-              {!detail.plan ? (
-                <div className="mt-3 flex items-center gap-2 text-sm text-[var(--cc-text-secondary)]">
-                  {detail.status === 'running' && <Spinner size="sm" />}
-                  <span>Plan pending…</span>
-                </div>
-              ) : (
-                <div className="mt-3 space-y-2.5">
-                  <Text color="secondary" className="block text-xs text-[var(--cc-text-secondary)]">
-                    {detail.plan.summary}
-                  </Text>
-                  {detail.plan.steps.map((step) => (
-                    <div key={step.step_id} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-[var(--cc-text)]">{step.title}</span>
-                        <Badge variant="neutral" label={step.specialist} />
-                      </div>
-                      <p className="mt-1.5 text-xs text-[var(--cc-text-muted)]">
-                        Tool: <code className="font-mono text-[var(--cc-accent)]">{step.tool_name ?? 'none'}</code>{' '}
-                        &middot; Expected: {step.expected_output}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-              <Heading level={3} className="text-sm font-semibold text-[var(--cc-text)]">
-                Tool invocations ({detail.tool_invocations.length}/{detail.budgets.max_tool_calls_per_run})
-              </Heading>
-              {detail.tool_invocations.length === 0 ? (
-                <p className="mt-3 text-sm text-[var(--cc-text-secondary)]">No tool calls recorded yet.</p>
-              ) : (
-                <div className="mt-3 space-y-2">
-                  {detail.tool_invocations.map((inv) => {
-                    const open = Boolean(expandedTools[inv.id]);
-                    return (
-                      <div key={inv.id} className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)]">
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          onClick={() => setExpandedTools((m) => ({ ...m, [inv.id]: !open }))}
-                          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs transition-colors hover:bg-[var(--cc-surface-hover)]"
-                        >
-                          <span className="flex items-center gap-2 font-medium text-[var(--cc-text)]">
-                            {open ? (
-                              <ChevronDown className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
-                            ) : (
-                              <ChevronRight className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
-                            )}
-                            <code className="font-mono text-[var(--cc-accent)]">{inv.tool_name}</code>
-                            <Badge
-                              variant={
-                                inv.status === 'succeeded'
-                                  ? 'green'
-                                  : inv.status === 'denied' || inv.status === 'failed' || inv.status === 'timeout'
-                                  ? 'red'
-                                  : 'neutral'
-                              }
-                              label={inv.status}
-                            />
-                          </span>
-                          <span className="font-mono tabular-nums text-[var(--cc-text-secondary)]">{inv.duration_ms} ms</span>
-                        </button>
-                        {open && (
-                          <div className="space-y-2 border-t border-[var(--cc-border-subtle)] p-3 text-xs">
-                            <div>
-                              <p className="font-medium text-[var(--cc-accent)]">Input summary</p>
-                              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
-                                {inv.input_summary}
-                              </pre>
-                            </div>
-                            <div>
-                              <p className="font-medium text-[var(--cc-accent)]">Output (untrusted content isolated)</p>
-                              <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
-                                {inv.output_summary}
-                              </pre>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
-          </div>
-
-          <Card padding={5} className="cc-liquid-surface mt-5 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-            <Heading level={3} className="text-sm font-semibold text-[var(--cc-text)]">
-              Execution trace timeline
-            </Heading>
-            {events.length === 0 ? (
-              <p className="mt-3 text-sm text-[var(--cc-text-secondary)]">No events recorded yet.</p>
-            ) : (
-              <ol className="mt-3 divide-y divide-[var(--cc-border-subtle)]">
-                {events.map((ev) => {
-                  const open = Boolean(expandedEvents[ev.id]);
-                  return (
-                    <li key={ev.id} className="py-2.5">
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        onClick={() => setExpandedEvents((m) => ({ ...m, [ev.id]: !open }))}
-                        className="flex w-full items-start justify-between gap-3 text-left"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                            <span className="font-mono text-[var(--cc-text-secondary)]">#{ev.sequence}</span>
-                            <span className="font-medium text-[var(--cc-text)]">{ev.actor}</span>
-                            <code className="font-mono text-[var(--cc-accent)]">{ev.node}</code>
-                            <Badge variant="neutral" label={ev.outcome} />
-                          </div>
-                          <p className="mt-1 text-sm text-[var(--cc-text-muted)]">{ev.summary}</p>
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--cc-text-secondary)]">
-                          {new Date(ev.created_at).toLocaleTimeString()}
-                        </span>
-                      </button>
-                      {open && (
-                        <pre className="mt-2 overflow-x-auto rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-2.5 font-mono text-xs text-[var(--cc-text)]">
-                          {JSON.stringify(
-                            { event_type: ev.event_type, tool_name: ev.tool_name, metadata: ev.metadata },
-                            null,
-                            2,
-                          )}
-                        </pre>
+            <AnimatePresence initial={false}>
+              {showDetails && (
+                <motion.div
+                  id="task-technical-details"
+                  initial={shouldReduceMotion ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, height: 0 }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                  }
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-6 pt-4">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--cc-text-secondary)]">
+                      <span className="font-mono">id:{detail.id}</span>
+                      <span className="font-mono">thread:{detail.thread_id}</span>
+                      {detail.checkpoint_id && (
+                        <span className="font-mono">ckpt:{detail.checkpoint_id}</span>
                       )}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </Card>
-        </div>
+                      <span>
+                        Service: {detail.provider} ({detail.model})
+                      </span>
+                      <span className="tabular-nums">
+                        {detail.model_calls} model · {detail.tool_calls} tool calls
+                      </span>
+                    </div>
+
+                    {!detail.memory_enabled ? (
+                      <p className="text-[13px] text-[var(--cc-text-secondary)]">
+                        Saved notes were turned off for this task.
+                      </p>
+                    ) : (
+                      detail.matched_memory_ids.length > 0 && (
+                        <p className="text-[13px] text-[var(--cc-text-secondary)]">
+                          Used notes from folder{' '}
+                          <span className="font-mono">{detail.memory_scope}</span>:{' '}
+                          <span className="font-mono">{detail.matched_memory_ids.join(', ')}</span>
+                        </p>
+                      )
+                    )}
+
+                    <ExecutionGraph run={detail} events={events} />
+
+                    {detail.plan && (
+                      <div className="space-y-3">
+                        <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
+                          Plan steps
+                        </h3>
+                        <p className="text-[13px] text-[var(--cc-text-secondary)]">
+                          {detail.plan.summary}
+                        </p>
+                        <div className="divide-y divide-[var(--cc-border-subtle)] rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] px-4">
+                          {detail.plan.steps.map((step) => (
+                            <div key={step.step_id} className="py-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[13px] font-medium text-[var(--cc-text)]">
+                                  {step.title}
+                                </span>
+                                <Badge variant="neutral" label={step.specialist} />
+                              </div>
+                              <p className="mt-1 text-[12px] text-[var(--cc-text-secondary)]">
+                                Action: <span className="font-mono">{step.tool_name ?? 'none'}</span>{' '}
+                                · {step.expected_output}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {detail.tool_invocations.length > 0 && (
+                      <div className="space-y-2">
+                        <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
+                          Helper actions ({detail.tool_invocations.length}/
+                          {detail.budgets.max_tool_calls_per_run})
+                        </h3>
+                        <div className="divide-y divide-[var(--cc-border-subtle)] rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)]">
+                          {detail.tool_invocations.map((inv) => {
+                            const open = Boolean(expandedTools[inv.id]);
+                            return (
+                              <div key={inv.id}>
+                                <button
+                                  type="button"
+                                  aria-expanded={open}
+                                  onClick={() =>
+                                    setExpandedTools((m) => ({ ...m, [inv.id]: !open }))
+                                  }
+                                  className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2 text-left text-[13px] hover:bg-[var(--cc-surface-hover)]"
+                                >
+                                  <span className="flex items-center gap-2 font-medium text-[var(--cc-text)]">
+                                    {open ? (
+                                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                                    ) : (
+                                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                                    )}
+                                    <span className="font-mono">{inv.tool_name}</span>
+                                    <Badge
+                                      variant={
+                                        inv.status === 'succeeded'
+                                          ? 'green'
+                                          : inv.status === 'denied' ||
+                                              inv.status === 'failed' ||
+                                              inv.status === 'timeout'
+                                            ? 'red'
+                                            : 'neutral'
+                                      }
+                                      label={inv.status}
+                                    />
+                                  </span>
+                                  <span className="font-mono text-[12px] tabular-nums text-[var(--cc-text-secondary)]">
+                                    {inv.duration_ms} ms
+                                  </span>
+                                </button>
+                                {open && (
+                                  <div className="space-y-2 border-t border-[var(--cc-border-subtle)] px-4 py-3 text-[12px]">
+                                    <div>
+                                      <p className="font-medium text-[var(--cc-text-secondary)]">
+                                        Input
+                                      </p>
+                                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
+                                        {inv.input_summary}
+                                      </pre>
+                                    </div>
+                                    <div>
+                                      <p className="font-medium text-[var(--cc-text-secondary)]">
+                                        Output
+                                      </p>
+                                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
+                                        {inv.output_summary}
+                                      </pre>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {events.length > 0 && (
+                      <div className="space-y-2">
+                        <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
+                          Activity log
+                        </h3>
+                        <ol className="divide-y divide-[var(--cc-border-subtle)] rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] px-4">
+                          {events.map((ev) => {
+                            const open = Boolean(expandedEvents[ev.id]);
+                            return (
+                              <li key={ev.id}>
+                                <button
+                                  type="button"
+                                  aria-expanded={open}
+                                  onClick={() =>
+                                    setExpandedEvents((m) => ({ ...m, [ev.id]: !open }))
+                                  }
+                                  className="flex min-h-[44px] w-full items-start justify-between gap-3 py-3 text-left"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[13px] text-[var(--cc-text)]">
+                                      {ev.summary}
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-[var(--cc-text-secondary)]">
+                                      #{ev.sequence} · {ev.actor} · {ev.outcome}
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 text-[11px] tabular-nums text-[var(--cc-text-secondary)]">
+                                    {new Date(ev.created_at).toLocaleTimeString()}
+                                  </span>
+                                </button>
+                                {open && (
+                                  <pre className="mb-3 overflow-x-auto rounded-xl bg-[var(--cc-surface)] p-3 font-mono text-[11px] text-[var(--cc-text)]">
+                                    {JSON.stringify(
+                                      {
+                                        event_type: ev.event_type,
+                                        tool_name: ev.tool_name,
+                                        metadata: ev.metadata,
+                                      },
+                                      null,
+                                      2,
+                                    )}
+                                  </pre>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Heading level={1} className="text-2xl font-semibold tracking-tight text-[var(--cc-text)]">
-            Runs
-          </Heading>
-          <Text color="secondary" className="mt-1 block text-sm text-[var(--cc-text-secondary)]">
-            Durable run history, execution traces, and checkpoint status.
-          </Text>
+    <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
+            History
+          </h1>
+          <p className="text-[15px] text-[var(--cc-text-secondary)]">
+            Past tasks and their answers.
+          </p>
         </div>
-        <LayoutGroup id="runs-filter-group">
+
+        <LayoutGroup id="history-filter-group">
           <div
             role="group"
-            aria-label="Filter runs by status"
-            className="relative flex flex-wrap gap-1 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] p-1 shadow-[var(--cc-inset-shadow)]"
+            aria-label="Filter history"
+            className="inline-flex flex-wrap gap-1 rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1"
           >
             {([
               ['all', 'All'],
-              ['active', 'Active'],
+              ['active', 'Working'],
               ['waiting_for_review', 'Review'],
-              ['terminal', 'Complete / failed'],
+              ['terminal', 'Done'],
             ] as const).map(([key, label]) => {
               const active = filter === key;
               return (
-                <motion.button
+                <button
                   key={key}
                   type="button"
                   aria-pressed={active}
                   onClick={() => setFilter(key)}
-                  whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-                  className={`relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
+                  className={`relative min-h-[40px] whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
                     active
                       ? 'font-semibold text-[var(--cc-primary-text)]'
-                      : 'text-[var(--cc-text)] hover:text-[var(--cc-accent)]'
+                      : 'text-[var(--cc-text)] hover:text-[var(--cc-text-secondary)]'
                   }`}
                 >
                   {active && (
                     <motion.span
-                      layoutId="runs-filter-liquid"
+                      layoutId="history-filter-pill"
                       aria-hidden="true"
                       transition={
                         shouldReduceMotion
                           ? { duration: 0 }
-                          : { type: 'spring', stiffness: 320, damping: 24, mass: 0.85 }
+                          : { type: 'spring', stiffness: 360, damping: 30 }
                       }
                       className="cc-liquid-pill-active absolute inset-0 rounded-full"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
-                </motion.button>
+                </button>
               );
             })}
           </div>
         </LayoutGroup>
-      </div>
+      </header>
 
       {error && <ErrorNotice message={error} onRetry={loadList} />}
 
       {loading ? (
         <ListSkeleton rows={4} />
       ) : runs.length === 0 ? (
-        <Card padding={6} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-          <EmptyState
-            icon={<Activity className="h-8 w-8 text-[var(--cc-accent)]" aria-hidden="true" />}
-            title="No matching runs"
-            description="No runs match this filter. Submit a task from New task to start an orchestration run."
-          />
-        </Card>
+        <section className="apple-surface flex flex-col items-center gap-3 rounded-3xl p-12 text-center">
+          <Clock className="h-8 w-8 text-[var(--cc-text-secondary)]" aria-hidden="true" />
+          <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">No tasks here yet</h2>
+          <p className="max-w-sm text-[14px] text-[var(--cc-text-secondary)]">
+            Once you ask a question from Ask, it will show up here so you can come back to it anytime.
+          </p>
+        </section>
       ) : (
-        <div className="cc-liquid-surface overflow-hidden rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+        <section className="apple-surface overflow-hidden rounded-3xl">
           <ul className="divide-y divide-[var(--cc-border-subtle)]">
             {runs.map((run) => (
               <li key={run.id}>
                 <button
                   type="button"
                   onClick={() => onSelectRun(run.id)}
-                  className="flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-[var(--cc-surface-hover)] focus:bg-[var(--cc-surface-hover)] sm:flex-row sm:items-center sm:justify-between"
+                  className="flex min-h-[64px] w-full flex-col gap-2 px-6 py-4 text-left transition-colors hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cc-border-focus)] sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-[var(--cc-text)]">{run.task_title}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--cc-text-secondary)]">
-                      <span className="font-mono">{run.id}</span>
-                      <span className="uppercase">{run.provider}</span>
-                      <span>{new Date(run.created_at).toLocaleString()}</span>
-                      <span className="tabular-nums">
-                        {run.status === 'running' || run.status === 'queued'
-                          ? 'In progress'
-                          : formatDuration(run.started_at, run.completed_at)}
-                      </span>
-                      {!run.memory_enabled && <span>Memory off</span>}
-                      {run.deterministic_mode && (
-                        <span className="text-[var(--cc-accent)]">
-                          {run.fallback_reason ? 'Demo fallback' : 'Test mode'}
-                        </span>
-                      )}
-                    </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="truncate text-[15px] font-medium text-[var(--cc-text)]">
+                      {run.task_title}
+                    </p>
+                    <p className="text-[13px] tabular-nums text-[var(--cc-text-secondary)]">
+                      {new Date(run.created_at).toLocaleString()} ·{' '}
+                      {run.status === 'running' || run.status === 'queued'
+                        ? 'Working now'
+                        : formatDuration(run.started_at, run.completed_at)}
+                    </p>
                   </div>
                   <StatusBadge status={run.status} />
                 </button>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
     </div>
   );

@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Heading } from '@astryxdesign/core/Heading';
-import { Text } from '@astryxdesign/core/Text';
-import { AlertTriangle, Check, Database, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bookmark, Check, Search, Trash2 } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { MemoryItem } from '../types';
 import HoldButton from './HoldButton';
-import { ErrorNotice } from './StatusBadge';
+import { ErrorNotice, ListSkeleton } from './StatusBadge';
 
 export function MemoryView() {
   const [items, setItems] = useState<MemoryItem[]>([]);
@@ -32,7 +27,7 @@ export function MemoryView() {
       setError(null);
     } catch (err) {
       if (signal?.aborted || (err instanceof ApiError && err.code === 'aborted')) return;
-      setError(err instanceof ApiError ? err.message : 'Unable to load memory items.');
+      setError(err instanceof ApiError ? err.message : 'Could not load your notes.');
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -71,6 +66,10 @@ export function MemoryView() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+    if (!newContent.trim()) {
+      setError('Write a short note before saving.');
+      return;
+    }
     setSaving(true);
     try {
       await api.createMemory({
@@ -79,10 +78,10 @@ export function MemoryView() {
         content: newContent,
       });
       setNewContent('');
-      setNotice('Saved scoped memory item.');
+      setNotice('Note saved.');
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save memory.');
+      setError(err instanceof ApiError ? err.message : 'Could not save this note.');
     } finally {
       setSaving(false);
     }
@@ -92,10 +91,10 @@ export function MemoryView() {
     setError(null);
     try {
       await api.deleteMemory(id);
-      setNotice(`Deleted memory item ${id}.`);
+      setNotice('Note deleted.');
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not delete memory item.');
+      setError(err instanceof ApiError ? err.message : 'Could not delete this note.');
     }
   };
 
@@ -105,23 +104,23 @@ export function MemoryView() {
     try {
       const res = await api.clearMemoryScope(scope);
       setConfirmClearScope('');
-      setNotice(`Cleared ${res.deleted_count} item(s) in scope '${res.scope}'.`);
+      setNotice(`Removed ${res.deleted_count} note(s) from "${res.scope}".`);
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not clear scope.');
+      setError(err instanceof ApiError ? err.message : 'Could not clear this folder.');
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div>
-        <Heading level={1} className="text-2xl font-semibold tracking-tight text-[var(--cc-text)]">
-          Memory
-        </Heading>
-        <Text color="secondary" className="mt-1 block text-sm text-[var(--cc-text-secondary)]">
-          Inspect, search, add, and delete owner-scoped long-term memory. Secrets and hidden chain-of-thought are blocked before storage.
-        </Text>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-6">
+      <header className="space-y-1">
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
+          Notes
+        </h1>
+        <p className="text-[15px] text-[var(--cc-text-secondary)]">
+          Facts and preferences saved privately for your future tasks.
+        </p>
+      </header>
 
       {error && <ErrorNotice message={error} />}
       {notice && (
@@ -134,138 +133,137 @@ export function MemoryView() {
         />
       )}
 
-      <Card padding={5} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-        <form onSubmit={handleSave} className="space-y-3">
-          <Heading level={2} className="text-sm font-semibold text-[var(--cc-text)]">
-            Save memory note
-          </Heading>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="new-mem-scope" className="block text-xs font-medium text-[var(--cc-text-secondary)]">
-                Scope
+      {/* Simple single-focus note creator */}
+      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+        <form onSubmit={handleSave} className="space-y-4">
+          <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">Add a note</h2>
+
+          <textarea
+            id="new-mem-content"
+            aria-label="Note text"
+            rows={2}
+            value={newContent}
+            onChange={(e) => setNewContent(e.target.value)}
+            placeholder="Write a helpful fact or preference to remember…"
+            className="min-h-[88px] w-full resize-y rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 py-3 text-[15px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+          />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label
+                htmlFor="new-mem-scope"
+                className="block text-[13px] font-medium text-[var(--cc-text-secondary)]"
+              >
+                Folder
               </label>
               <input
                 id="new-mem-scope"
                 type="text"
                 value={newScope}
                 onChange={(e) => setNewScope(e.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 font-mono text-sm text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
               />
             </div>
-            <div>
-              <label htmlFor="new-mem-cat" className="block text-xs font-medium text-[var(--cc-text-secondary)]">
-                Category
+            <div className="space-y-1">
+              <label
+                htmlFor="new-mem-cat"
+                className="block text-[13px] font-medium text-[var(--cc-text-secondary)]"
+              >
+                Type
               </label>
               <select
                 id="new-mem-cat"
                 value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value as 'knowledge' | 'preference' | 'episodic')}
-                className="mt-1 h-10 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-sm text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                onChange={(e) =>
+                  setNewCategory(e.target.value as 'knowledge' | 'preference' | 'episodic')
+                }
+                className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
               >
-                <option value="knowledge">Knowledge</option>
+                <option value="knowledge">Fact</option>
                 <option value="preference">Preference</option>
-                <option value="episodic">Episodic</option>
+                <option value="episodic">Past event</option>
               </select>
             </div>
           </div>
-          <div>
-            <label htmlFor="new-mem-content" className="block text-xs font-medium text-[var(--cc-text-secondary)]">
-              Content
-            </label>
-            <textarea
-              id="new-mem-content"
-              rows={2}
-              value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
-              placeholder="Concise fact or preference to remember within this scope…"
-              className="mt-1 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-2 text-sm text-[var(--cc-text)] placeholder:text-[var(--cc-placeholder)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            isLoading={saving}
-            isDisabled={saving}
-            icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-            label={saving ? 'Saving…' : 'Save memory'}
-          />
-        </form>
-      </Card>
 
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="apple-primary-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-full px-6 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:w-auto"
+            >
+              {saving ? 'Saving…' : 'Save note'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Search & folder filter */}
       <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="sm:w-48">
-          <label htmlFor="filter-scope" className="sr-only">
-            Filter scope
-          </label>
-          <input
-            id="filter-scope"
-            type="text"
-            value={scope}
-            onChange={(e) => setScope(e.target.value)}
-            placeholder="all or scope name"
-            className="h-10 w-full rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] px-4 font-mono text-sm text-[var(--cc-text)] placeholder:text-[var(--cc-placeholder)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
-          />
-        </div>
+        <input
+          id="filter-scope"
+          type="text"
+          aria-label="Filter by folder"
+          value={scope}
+          onChange={(e) => setScope(e.target.value)}
+          placeholder="all or folder name"
+          className="h-11 w-full rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] px-4 text-[14px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] sm:w-44"
+        />
         <div className="relative flex-1">
-          <label htmlFor="search-mem" className="sr-only">
-            Search memory content
-          </label>
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cc-accent)]" aria-hidden="true" />
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cc-text-secondary)]"
+            aria-hidden="true"
+          />
           <input
             id="search-mem"
             type="text"
+            aria-label="Search notes"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search saved memory…"
-            className="h-10 w-full rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface)] pl-10 pr-4 text-sm text-[var(--cc-text)] placeholder:text-[var(--cc-placeholder)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+            placeholder="Search notes…"
+            className="h-11 w-full rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] pl-11 pr-4 text-[14px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
           />
         </div>
-        <Button type="submit" variant="secondary" label="Filter" />
+        <button
+          type="submit"
+          className="apple-secondary-btn inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-[14px] font-medium"
+        >
+          Search
+        </button>
       </form>
 
+      {/* Notes list */}
       {loading ? (
-        <Card padding={5} className="cc-liquid-surface space-y-4 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-          <div className="flex items-center justify-between">
-            <div className="h-4 w-32 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
-            <div className="h-4 w-20 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
-          </div>
-          <div className="space-y-2">
-            <div className="h-3.5 w-full animate-pulse rounded-full bg-[var(--cc-skeleton-soft)]" />
-            <div className="h-3 w-3/4 animate-pulse rounded-full bg-[var(--cc-skeleton-soft)]" />
-          </div>
-          <div className="flex items-center justify-between pt-2">
-            <div className="h-4 w-24 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
-            <div className="h-8 w-16 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
-          </div>
-        </Card>
+        <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
-        <Card padding={6} className="cc-liquid-surface rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
-          <EmptyState
-            icon={<Database className="h-8 w-8 text-[var(--cc-accent)]" aria-hidden="true" />}
-            title="No memory items found"
-            description="No memory items matched this scope and search query."
-          />
-        </Card>
+        <section className="apple-surface flex flex-col items-center gap-3 rounded-3xl p-12 text-center">
+          <Bookmark className="h-8 w-8 text-[var(--cc-text-secondary)]" aria-hidden="true" />
+          <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">No notes found</h2>
+          <p className="max-w-sm text-[14px] text-[var(--cc-text-secondary)]">
+            Try a different search, or add a note above to remember it for future tasks.
+          </p>
+        </section>
       ) : (
-        <Card padding={0} className="cc-liquid-surface overflow-hidden rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)]">
+        <section className="apple-surface overflow-hidden rounded-3xl">
           <ul className="divide-y divide-[var(--cc-border-subtle)]">
             {items.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
+                className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-start sm:justify-between"
               >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p className="text-sm leading-relaxed text-[var(--cc-text)]">{item.content}</p>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--cc-text-secondary)]">
-                    <span className="font-medium capitalize text-[var(--cc-accent)]">{item.category}</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <span className="font-mono tabular-nums">{item.id}</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <span className="font-mono">scope:{item.scope}</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <span>source:{item.source_run_id ? item.source_run_id : 'manual'}</span>
-                  </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-[15px] leading-relaxed text-[var(--cc-text)]">{item.content}</p>
+                  <p className="text-[12px] text-[var(--cc-text-secondary)]">
+                    <span className="capitalize">
+                      {item.category === 'knowledge'
+                        ? 'Fact'
+                        : item.category === 'preference'
+                          ? 'Preference'
+                          : 'Past event'}
+                    </span>{' '}
+                    · Folder: {item.scope}
+                    {item.source_run_id ? ` · From task` : ' · Added by you'}
+                  </p>
                 </div>
                 <HoldButton
                   doneLabel="Deleted"
@@ -275,7 +273,7 @@ export function MemoryView() {
                   fillColor="var(--cc-primary)"
                   textColor="var(--cc-text)"
                   fillTextColor="var(--cc-primary-text)"
-                  size="sm"
+                  size="md"
                   radius={9999}
                   fillDirection="right"
                   holdTime={2000}
@@ -285,7 +283,7 @@ export function MemoryView() {
                   waveAmplitude={6}
                   glow
                   resetAfter={1200}
-                  ariaLabel={`Hold to delete memory ${item.id}`}
+                  ariaLabel={`Hold to delete note ${item.id}`}
                   className="w-full shrink-0 sm:w-auto"
                   onHold={() => {
                     void handleDelete(item.id);
@@ -296,7 +294,7 @@ export function MemoryView() {
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       )}
 
       {scope.trim() && scope.trim().toLowerCase() !== 'all' && (
@@ -309,18 +307,18 @@ export function MemoryView() {
               aria-hidden="true"
             />
           }
-          title={`Clear scope "${scope}"`}
-          description={`Type "${scope}" below to confirm deleting every active memory item in this scope.`}
-          className="border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]"
+          title={`Delete all notes in "${scope}"`}
+          description={`Type "${scope}" below to confirm removing every note in this folder.`}
+          className="rounded-2xl border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]"
         >
-          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
-              aria-label={`Confirm scope name ${scope}`}
+              aria-label={`Confirm folder name ${scope}`}
               value={confirmClearScope}
               onChange={(e) => setConfirmClearScope(e.target.value)}
-              placeholder={`Type "${scope}" to confirm`}
-              className="h-9 rounded-full border border-[var(--cc-error-border)] bg-[var(--cc-surface-alt)] px-4 font-mono text-sm text-[var(--cc-text)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+              placeholder={`Type "${scope}"`}
+              className="h-11 rounded-full border border-[var(--cc-error-border)] bg-[var(--cc-surface-alt)] px-4 text-[14px] text-[var(--cc-text)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
             />
             <HoldButton
               doneLabel="Cleared"
@@ -330,7 +328,7 @@ export function MemoryView() {
               fillColor="var(--cc-primary)"
               textColor="var(--cc-error-text)"
               fillTextColor="var(--cc-primary-text)"
-              size="sm"
+              size="md"
               radius={9999}
               fillDirection="right"
               holdTime={2000}
@@ -341,13 +339,13 @@ export function MemoryView() {
               glow
               resetAfter={1200}
               disabled={confirmClearScope !== scope}
-              ariaLabel={`Hold to clear scope ${scope}`}
+              ariaLabel={`Hold to clear folder ${scope}`}
               className="w-full shrink-0 sm:w-auto"
               onHold={() => {
                 void handleClearScope();
               }}
             >
-              Hold to clear &ldquo;{scope}&rdquo;
+              Hold to clear
             </HoldButton>
           </div>
         </Banner>

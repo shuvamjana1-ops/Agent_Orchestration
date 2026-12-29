@@ -2,15 +2,14 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
 import {
-  Activity,
   AlertTriangle,
-  Database,
-  Inbox,
+  Bookmark,
+  CheckSquare,
+  Clock,
   LogOut,
   Moon,
-  PlusCircle,
+  Plus,
   Settings,
   Sun,
   Wifi,
@@ -39,22 +38,12 @@ type Tab = 'new' | 'runs' | 'reviews' | 'memory' | 'settings';
 
 function BrandMark({ showLabel }: { showLabel: boolean }) {
   return (
-    <div className="flex items-center gap-3 px-0.5 py-1">
-      <BrandLogo size={36} />
+    <div className="flex items-center gap-3 px-1">
+      <BrandLogo size={32} />
       {showLabel && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.16 }}
-          className="min-w-0"
-        >
-          <p className="truncate text-sm font-semibold tracking-tight text-[var(--cc-text)]">
-            Agent Orchestration
-          </p>
-          <p className="truncate text-[11px] text-[var(--cc-text-secondary)]">
-            Supervised multi-agent system
-          </p>
-        </motion.div>
+        <span className="truncate text-[15px] font-semibold tracking-tight text-[var(--cc-text)]">
+          Assistant
+        </span>
       )}
     </div>
   );
@@ -78,14 +67,14 @@ function ThemeToggleButton({
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={
         compact
-          ? 'mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] text-[var(--cc-accent)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
-          : 'flex w-full items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-1.5 text-xs font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
+          ? 'mx-auto flex h-11 w-11 items-center justify-center rounded-full text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
+          : 'flex min-h-[44px] w-full items-center gap-3 rounded-full px-3 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
       }
     >
       {isDark ? (
-        <Sun className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
+        <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
       ) : (
-        <Moon className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
+        <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
       )}
       {!compact && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
     </button>
@@ -116,13 +105,13 @@ function SidebarContent({
   const navItems: Array<{
     id: Tab;
     label: string;
-    icon: typeof PlusCircle;
+    icon: typeof Plus;
     badge?: number;
   }> = [
-    { id: 'new', label: 'New task', icon: PlusCircle },
-    { id: 'runs', label: 'Runs', icon: Activity },
-    { id: 'reviews', label: 'Review inbox', icon: Inbox, badge: pendingReviews },
-    { id: 'memory', label: 'Memory', icon: Database },
+    { id: 'new', label: 'Ask', icon: Plus },
+    { id: 'runs', label: 'History', icon: Clock },
+    { id: 'reviews', label: 'Needs review', icon: CheckSquare, badge: pendingReviews },
+    { id: 'memory', label: 'Notes', icon: Bookmark },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -137,7 +126,7 @@ function SidebarContent({
       icon: (
         <Icon
           className={`h-5 w-5 shrink-0 ${
-            active ? 'text-[var(--cc-primary-text)]' : 'text-[var(--cc-accent)]'
+            active ? 'text-[var(--cc-primary-text)]' : 'text-[var(--cc-text-secondary)]'
           }`}
           aria-hidden="true"
         />
@@ -149,8 +138,8 @@ function SidebarContent({
     };
   });
 
-  const userLabel = user.displayName || user.email || 'Signed-in account';
-  const userSub = user.email || 'Google account';
+  const userLabel = user.displayName || user.email || 'Account';
+  const userSub = user.email || 'Signed in';
 
   const body = (
     <div className="flex h-full flex-col justify-between gap-6">
@@ -163,35 +152,30 @@ function SidebarContent({
         </nav>
       </div>
 
-      <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-3">
+      <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-4">
         <ThemeToggleButton theme={theme} onToggle={onToggleTheme} compact={!open} />
         {open ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.14 }}
-            className="min-w-0 space-y-2 px-1"
-          >
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[var(--cc-text)]">{userLabel}</p>
-              <p className="truncate text-[11px] text-[var(--cc-text-secondary)]">{userSub}</p>
+          <div className="min-w-0 space-y-2 pt-2">
+            <div className="min-w-0 px-3">
+              <p className="truncate text-[13px] font-medium text-[var(--cc-text)]">{userLabel}</p>
+              <p className="truncate text-[12px] text-[var(--cc-text-secondary)]">{userSub}</p>
             </div>
             <button
               type="button"
               onClick={onSignOut}
-              className="flex w-full items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-1.5 text-xs font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+              className="flex min-h-[44px] w-full items-center gap-3 rounded-full px-3 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Sign out</span>
             </button>
-          </motion.div>
+          </div>
         ) : (
           <button
             type="button"
             onClick={onSignOut}
             aria-label="Sign out"
             title={`Sign out (${userLabel})`}
-            className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] text-[var(--cc-accent)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+            className="mx-auto flex h-11 w-11 items-center justify-center rounded-full text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -204,7 +188,7 @@ function SidebarContent({
     <>
       <DesktopSidebar>{body}</DesktopSidebar>
       <MobileSidebar mobileHeader={<BrandMark showLabel />}>
-        <div className="flex h-full flex-col justify-between gap-6 pt-6">
+        <div className="flex h-full flex-col justify-between gap-6 pt-8">
           <div className="flex flex-1 flex-col overflow-y-auto">
             <BrandMark showLabel />
             <nav aria-label="Mobile navigation" className="mt-8 flex flex-col gap-2">
@@ -213,18 +197,18 @@ function SidebarContent({
               ))}
             </nav>
           </div>
-          <div className="space-y-3 border-t border-[var(--cc-border-subtle)] pt-4 text-xs text-[var(--cc-text-secondary)]">
+          <div className="space-y-3 border-t border-[var(--cc-border-subtle)] pt-4">
             <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
-            <div className="min-w-0">
-              <p className="truncate font-medium text-[var(--cc-text)]">{userLabel}</p>
-              <p className="truncate text-[var(--cc-text-secondary)]">{userSub}</p>
+            <div className="min-w-0 px-3">
+              <p className="truncate text-[14px] font-medium text-[var(--cc-text)]">{userLabel}</p>
+              <p className="truncate text-[12px] text-[var(--cc-text-secondary)]">{userSub}</p>
             </div>
             <button
               type="button"
               onClick={onSignOut}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 py-2 text-xs font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)]"
+              className="apple-secondary-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 text-[14px] font-medium"
             >
-              <LogOut className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
+              <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Sign out</span>
             </button>
           </div>
@@ -309,7 +293,7 @@ export default function App() {
       setMetaError(
         err instanceof Error
           ? err.message
-          : 'Unable to reach workspace settings. Check your connection and retry.',
+          : 'Could not reach the server. Check your connection and try again.',
       );
     }
   };
@@ -363,11 +347,11 @@ export default function App() {
   return (
     <div
       data-astryx-theme="neutral"
-      className="cc-liquid-canvas flex min-h-screen flex-col text-[var(--cc-text)] md:flex-row"
+      className="apple-screen cc-liquid-canvas flex min-h-screen flex-col text-[var(--cc-text)] md:flex-row"
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[200] focus:rounded-full focus:bg-[var(--cc-primary)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--cc-primary-text)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-full focus:bg-[var(--cc-primary)] focus:px-4 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-[var(--cc-primary-text)]"
       >
         Skip to main content
       </a>
@@ -387,16 +371,16 @@ export default function App() {
 
       <main
         id="main-content"
-        className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8"
+        className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-12 lg:py-10"
       >
-        <div className="mx-auto w-full max-w-5xl space-y-4">
+        <div className="mx-auto w-full max-w-4xl space-y-6">
           {offline && (
             <Banner
               status="warning"
               container="card"
               icon={<WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />}
               title="You are offline"
-              description="Changes cannot be saved while disconnected. Reconnect to the internet to resume syncing your runs and memory."
+              description="Reconnect to save new tasks and update your notes."
             />
           )}
 
@@ -405,8 +389,8 @@ export default function App() {
               status="success"
               container="card"
               icon={<Wifi className="h-4 w-4 shrink-0" aria-hidden="true" />}
-              title="Back online — reconnecting"
-              description="Refreshing your workspace status and pending review items."
+              title="Back online"
+              description="Updating your workspace."
             />
           )}
 
@@ -418,12 +402,13 @@ export default function App() {
               title="Connection issue"
               description={metaError}
               endContent={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label="Retry"
+                <button
+                  type="button"
                   onClick={() => void refreshMeta()}
-                />
+                  className="apple-secondary-btn inline-flex min-h-[44px] items-center rounded-full px-4 text-[13px] font-medium"
+                >
+                  Try again
+                </button>
               }
             />
           )}
@@ -431,21 +416,13 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={tab}
-              initial={
-                shouldReduceMotion
-                  ? false
-                  : { opacity: 0, y: 12, scale: 0.992, filter: 'blur(6px)' }
-              }
-              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-              exit={
-                shouldReduceMotion
-                  ? undefined
-                  : { opacity: 0, y: -8, scale: 0.994, filter: 'blur(4px)' }
-              }
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
               transition={
                 shouldReduceMotion
                   ? { duration: 0 }
-                  : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+                  : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
               }
             >
               {tab === 'new' && (
