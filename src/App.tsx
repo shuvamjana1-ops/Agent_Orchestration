@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Banner } from '@astryxdesign/core/Banner';
 import {
@@ -234,25 +234,43 @@ export default function App() {
     dependencies: Record<string, { status: string; detail: string }>;
   } | null>(null);
   const [pendingReviews, setPendingReviews] = useState(0);
+  const metaErrorRef = useRef<string | null>(null);
+  const refreshInFlightRef = useRef(false);
   const shouldReduceMotion = useReducedMotion();
 
+  useEffect(() => {
+    metaErrorRef.current = metaError;
+  }, [metaError]);
+
   const refreshMeta = async () => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     try {
-      const [cfg, hlth, reviews] = await Promise.all([
+      const [cfgRes, hlthRes, reviewsRes] = await Promise.allSettled([
         api.settings(),
         api.health(),
         api.listReviews('pending'),
       ]);
-      setSettings(cfg);
-      setHealth(hlth);
-      setPendingReviews(reviews.length);
-      setMetaError(null);
-    } catch (err) {
-      setMetaError(
-        err instanceof Error
-          ? err.message
-          : 'Could not reach the server. Check your connection and try again.',
+
+      if (cfgRes.status === 'fulfilled') setSettings(cfgRes.value);
+      if (hlthRes.status === 'fulfilled') setHealth(hlthRes.value);
+      if (reviewsRes.status === 'fulfilled') setPendingReviews(reviewsRes.value.length);
+
+      const firstFailure = [cfgRes, hlthRes, reviewsRes].find(
+        (res): res is PromiseRejectedResult => res.status === 'rejected',
       );
+      if (!firstFailure) {
+        setMetaError(null);
+      } else {
+        const err = firstFailure.reason;
+        setMetaError(
+          err instanceof Error
+            ? err.message
+            : 'Could not reach the server. Check your connection and try again.',
+        );
+      }
+    } finally {
+      refreshInFlightRef.current = false;
     }
   };
 
@@ -268,11 +286,18 @@ export default function App() {
         window.setTimeout(() => setReconnecting(false), 1200);
       });
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+        void refreshMeta();
+      }
+    };
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
@@ -280,6 +305,10 @@ export default function App() {
     void refreshMeta();
     const timer = window.setInterval(() => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (metaErrorRef.current) {
+        void refreshMeta();
+        return;
+      }
       api
         .listReviews('pending')
         .then((list) => setPendingReviews(list.length))

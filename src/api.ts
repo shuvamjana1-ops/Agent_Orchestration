@@ -40,7 +40,28 @@ function humanizeStatusError(status: number, message: string, _code: string | nu
   return message || `Request failed (${status}). Please try again.`;
 }
 
-async function req<T>(
+const TRANSIENT_STATUSES = new Set([502, 503, 504]);
+const GET_RETRY_DELAYS_MS = [400, 1000];
+
+function waitMs(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiError('Request cancelled.', 0, 'aborted'));
+      return;
+    }
+    const id = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(id);
+      reject(new ApiError('Request cancelled.', 0, 'aborted'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function reqOnce<T>(
   path: string,
   init?: RequestInit,
   options?: { signal?: AbortSignal },
@@ -67,16 +88,26 @@ async function req<T>(
     externalSignal.addEventListener('abort', onExternalAbort, { once: true });
   }
 
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  };
+  if (init?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (init?.headers) {
+    const extra = new Headers(init.headers);
+    extra.forEach((value, key) => {
+      headers[key] = value;
+    });
+  }
+
   let res: Response;
   try {
     res = await fetch(url, {
+      credentials: 'same-origin',
       ...init,
       signal: controller.signal,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        ...(init?.headers ?? {}),
-      },
+      headers,
     });
   } catch (err) {
     if (controller.signal.aborted && controller.signal.reason === 'timeout') {
@@ -99,14 +130,19 @@ async function req<T>(
     externalSignal?.removeEventListener('abort', onExternalAbort);
   }
 
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const data = isJson ? await res.json().catch(() => ({})) : {};
+
   if (!res.ok) {
     const detail = data?.detail ?? data;
     const rawMessage =
       (typeof detail === 'object' && detail?.message) ||
       data?.message ||
       data?.error ||
-      `Request failed (${res.status})`;
+      (TRANSIENT_STATUSES.has(res.status)
+        ? 'The server is waking up. Please try again in a moment.'
+        : `Request failed (${res.status})`);
     const code = (typeof detail === 'object' && detail?.code) || data?.code || null;
     throw new ApiError(
       humanizeStatusError(res.status, String(rawMessage), code ? String(code) : null),
@@ -114,7 +150,45 @@ async function req<T>(
       code ? String(code) : null,
     );
   }
+
+  if (!isJson) {
+    throw new ApiError(
+      'The server is still starting up. Please try again in a moment.',
+      503,
+      'non_json_response',
+    );
+  }
+
   return data as T;
+}
+
+async function req<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { signal?: AbortSignal },
+): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const canRetry = method === 'GET';
+  const maxRetries = canRetry ? GET_RETRY_DELAYS_MS.length : 0;
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      return await reqOnce<T>(path, init, options);
+    } catch (err) {
+      lastError = err;
+      const isTransient =
+        err instanceof ApiError &&
+        (err.code === 'network_error' ||
+          err.code === 'non_json_response' ||
+          TRANSIENT_STATUSES.has(err.status));
+      if (!canRetry || !isTransient || attempt === maxRetries) {
+        throw err;
+      }
+      await waitMs(GET_RETRY_DELAYS_MS[attempt], options?.signal ?? init?.signal ?? undefined);
+    }
+  }
+  throw lastError;
 }
 
 export const api = {
