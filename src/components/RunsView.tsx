@@ -13,7 +13,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-m
 import { api, ApiError } from '../api';
 import { formatDuration } from '../orchestrator/engine';
 import type { RunEvent, RunRecord } from '../types';
-import { ErrorNotice, ListSkeleton, StatusBadge } from './StatusBadge';
+import { ErrorNotice, ListSkeleton, RunDetailSkeleton, StatusBadge } from './StatusBadge';
 import { FormattedOutput } from './FormattedOutput';
 import { ExecutionGraph } from './ExecutionGraph';
 
@@ -106,6 +106,23 @@ export function RunsView({
     }
   };
 
+  if (selectedRunId && !detail) {
+    return (
+      <motion.div
+        key={`detail-loading-${selectedRunId}`}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+        }
+      >
+        <RunDetailSkeleton />
+      </motion.div>
+    );
+  }
+
   if (selectedRunId && detail) {
     const canStop =
       detail.status === 'queued' ||
@@ -113,7 +130,17 @@ export function RunsView({
       detail.status === 'waiting_for_review';
 
     return (
-      <div className="mx-auto max-w-3xl space-y-6 md:py-4">
+      <motion.div
+        key={`detail-${detail.id}`}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+        }
+        className="mx-auto max-w-3xl space-y-6 md:py-4"
+      >
         {/* Obvious back navigation */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
@@ -438,7 +465,7 @@ export function RunsView({
             </AnimatePresence>
           </div>
         </section>
-      </div>
+      </motion.div>
     );
   }
 
@@ -501,44 +528,80 @@ export function RunsView({
 
       {error && <ErrorNotice message={error} onRetry={loadList} />}
 
-      {loading ? (
-        <ListSkeleton rows={4} />
-      ) : runs.length === 0 ? (
-        <section className="apple-surface flex flex-col items-center gap-4 rounded-2xl p-6 text-center md:rounded-3xl md:p-12 md:gap-3">
-          <Clock className="h-8 w-8 text-[var(--cc-text-secondary)]" aria-hidden="true" />
-          <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">No tasks here yet</h2>
-          <p className="max-w-sm text-[14px] text-[var(--cc-text-secondary)]">
-            Once you ask a question from Ask, it will show up here so you can come back to it anytime.
-          </p>
-        </section>
-      ) : (
-        <section className="apple-surface overflow-hidden rounded-2xl md:rounded-3xl">
-          <ul className="divide-y divide-[var(--cc-border-subtle)]">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelectRun(run.id)}
-                  className="flex min-h-[64px] w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cc-border-focus)] sm:flex-row sm:items-center sm:justify-between md:px-6 md:py-4"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="truncate text-[15px] font-medium text-[var(--cc-text)]">
-                      {run.task_title}
-                    </p>
-                    <p className="text-[13px] tabular-nums text-[var(--cc-text-secondary)]">
-                      {new Date(run.created_at).toLocaleString()} ·{' '}
-                      {run.status === 'running' || run.status === 'queued'
-                        ? 'Working now'
-                        : formatDuration(run.started_at, run.completed_at)}
-                    </p>
-                  </div>
-                  <StatusBadge status={run.status} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {loading ? (
+          <motion.div
+            key="runs-loading"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+            }
+          >
+            <ListSkeleton rows={4} />
+          </motion.div>
+        ) : runs.length === 0 ? (
+          <motion.section
+            key="runs-empty"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="apple-surface flex flex-col items-center gap-4 rounded-2xl p-6 text-center md:rounded-3xl md:p-12 md:gap-3"
+          >
+            <Clock className="h-8 w-8 text-[var(--cc-text-secondary)]" aria-hidden="true" />
+            <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">No tasks here yet</h2>
+            <p className="max-w-sm text-[14px] text-[var(--cc-text-secondary)]">
+              Once you ask a question from Ask, it will show up here so you can come back to it anytime.
+            </p>
+          </motion.section>
+        ) : (
+          <motion.section
+            key={`runs-list-${filter}`}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="apple-surface overflow-hidden rounded-2xl md:rounded-3xl"
+          >
+            <ul className="divide-y divide-[var(--cc-border-subtle)]">
+              {runs.map((run) => (
+                <li key={run.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectRun(run.id)}
+                    className="flex min-h-[64px] w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cc-border-focus)] sm:flex-row sm:items-center sm:justify-between md:px-6 md:py-4"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="truncate text-[15px] font-medium text-[var(--cc-text)]">
+                        {run.task_title}
+                      </p>
+                      <p className="text-[13px] tabular-nums text-[var(--cc-text-secondary)]">
+                        {new Date(run.created_at).toLocaleString()} ·{' '}
+                        {run.status === 'running' || run.status === 'queued'
+                          ? 'Working now'
+                          : formatDuration(run.started_at, run.completed_at)}
+                      </p>
+                    </div>
+                    <StatusBadge status={run.status} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </motion.section>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

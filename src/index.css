@@ -539,6 +539,50 @@ html.theme-fade-fallback .cc-liquid-canvas {
     box-shadow 240ms ease !important;
 }
 
+/* ── Liquid Theme Toggle Droplet Polish ─────────────────────────────────── */
+.cc-liquid-toggle-thumb {
+  box-shadow:
+    inset 0 1px 0 var(--cc-btn-highlight),
+    0 2px 6px var(--cc-btn-shadow-dark);
+}
+
+/* ── Compositor-Only Loading Shimmer (no layout shift) ──────────────────── */
+.cc-skeleton-bar {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--cc-skeleton-soft);
+}
+
+.cc-skeleton-bar--strong {
+  background-color: var(--cc-skeleton);
+}
+
+.cc-skeleton-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--cc-btn-highlight) 50%,
+    transparent 100%
+  );
+  animation: cc-shimmer 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes cc-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-skeleton-bar::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,4 +1,3 @@
-import { auth } from './lib/firebase';
 import type {
   KnowledgeDoc,
   MemoryItem,
@@ -22,37 +21,12 @@ export class ApiError extends Error {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
 const REQUEST_TIMEOUT_MS = 20_000;
 
-let onSessionExpiredCallback: (() => void) | null = null;
-export function setSessionExpiredHandler(cb: (() => void) | null): void {
-  onSessionExpiredCallback = cb;
-}
-
-const PUBLIC_PATHS = new Set(['/api/health', '/api/health/live', '/api/health/ready', '/api/settings']);
-
-async function getAuthHeaders(path: string): Promise<Record<string, string>> {
-  if (PUBLIC_PATHS.has(path.split('?')[0])) {
-    return {};
-  }
-  await auth.authStateReady();
-  const user = auth.currentUser;
-  if (!user) {
-    onSessionExpiredCallback?.();
-    throw new ApiError(
-      'Your session is missing or expired. Please sign in with Google to continue.',
-      401,
-      'session_expired',
-    );
-  }
-  const token = await user.getIdToken();
-  return { Authorization: `Bearer ${token}` };
-}
-
-function humanizeStatusError(status: number, message: string, code: string | null): string {
-  if (status === 401 || code === 'session_expired') {
-    return message || 'Your session expired. Sign in again to continue.';
+function humanizeStatusError(status: number, message: string, _code: string | null): string {
+  if (status === 401) {
+    return message || 'Request was rejected by the server. Please try again.';
   }
   if (status === 403) {
-    return message || 'Permission denied. Your account cannot perform this action.';
+    return message || 'Permission denied. This action is not allowed.';
   }
   if (status === 409) {
     return message || 'This item changed since you loaded it. Refresh and try again.';
@@ -80,7 +54,6 @@ async function req<T>(
   }
 
   const url = API_BASE && path.startsWith('/') ? `${API_BASE}${path}` : path;
-  const authHeaders = await getAuthHeaders(path);
 
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort('timeout'), REQUEST_TIMEOUT_MS);
@@ -102,7 +75,6 @@ async function req<T>(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        ...authHeaders,
         ...(init?.headers ?? {}),
       },
     });
@@ -136,9 +108,6 @@ async function req<T>(
       data?.error ||
       `Request failed (${res.status})`;
     const code = (typeof detail === 'object' && detail?.code) || data?.code || null;
-    if (res.status === 401 && !PUBLIC_PATHS.has(path.split('?')[0])) {
-      onSessionExpiredCallback?.();
-    }
     throw new ApiError(
       humanizeStatusError(res.status, String(rawMessage), code ? String(code) : null),
       res.status,

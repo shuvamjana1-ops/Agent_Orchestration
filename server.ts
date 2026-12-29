@@ -45,7 +45,6 @@ import type {
   RunRecord,
   ToolInvocation,
 } from './src/types';
-import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { getOrCreateUser } from './src/db/users.ts';
 import {
   dbClearMemoryScope,
@@ -383,9 +382,9 @@ function shortUidHash(uid: string): string {
   return crypto.createHash('sha256').update(uid).digest('hex').slice(0, 8);
 }
 
-async function resolveAuthOwner(req: AuthRequest): Promise<{ uid: string; email: string; dbUserId: number | null }> {
-  const uid = req.user!.uid;
-  const email = req.user!.email ?? '';
+async function resolveWorkspaceOwner(): Promise<{ uid: string; email: string; dbUserId: number | null }> {
+  const uid = OWNER_ID;
+  const email = process.env.DEFAULT_OWNER_EMAIL || 'local@workspace.local';
   if (!USE_CLOUDSQL) {
     if (!seededUsers.has(uid)) {
       const hasAny =
@@ -1680,13 +1679,12 @@ export function createApiApp() {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     if (req.path.startsWith('/api/')) {
       res.setHeader('Cache-Control', 'private, no-store');
-      res.setHeader('Vary', 'Authorization');
     }
     if (process.env.NODE_ENV === 'production') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';",
       );
     }
     next();
@@ -1696,7 +1694,7 @@ export function createApiApp() {
     maxRequests: number;
     windowMs: number;
     maxKeys?: number;
-    keyFn: (req: AuthRequest) => string;
+    keyFn: (req: Request) => string;
     message: string;
   }) => {
     const buckets = new Map<string, { count: number; resetTime: number }>();
@@ -1711,7 +1709,7 @@ export function createApiApp() {
         buckets.delete(oldestKey);
       }
     };
-    return (req: AuthRequest, res: Response, next: express.NextFunction) => {
+    return (req: Request, res: Response, next: express.NextFunction) => {
       const now = Date.now();
       const key = opts.keyFn(req);
       let record = buckets.get(key);
@@ -1732,7 +1730,6 @@ export function createApiApp() {
   };
 
   const ipKey = (req: Request) => `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
-  const userKey = (req: AuthRequest) => `uid:${req.user?.uid || req.ip || 'unknown'}`;
 
   const apiIpRateLimiter = createBoundedLimiter({
     maxRequests: 180,
@@ -1743,23 +1740,23 @@ export function createApiApp() {
   const userReadLimiter = createBoundedLimiter({
     maxRequests: 120,
     windowMs: 60_000,
-    keyFn: userKey,
-    message: 'Too many requests for your account. Please wait a moment and retry.',
+    keyFn: ipKey,
+    message: 'Too many requests. Please wait a moment and retry.',
   });
   const userWriteLimiter = createBoundedLimiter({
     maxRequests: 30,
     windowMs: 60_000,
-    keyFn: userKey,
+    keyFn: ipKey,
     message: 'Too many updates in a short time. Please wait a minute and retry.',
   });
   const runRateLimiter = createBoundedLimiter({
     maxRequests: 20,
     windowMs: 60_000,
-    keyFn: userKey,
+    keyFn: ipKey,
     message: 'Too many run creation requests. Please wait a minute.',
   });
 
-  app.use('/api', (req: AuthRequest, res: Response, next: express.NextFunction) => {
+  app.use('/api', (req: Request, res: Response, next: express.NextFunction) => {
     if (req.path === '/health/live' || req.path === '/health/ready') return next();
     return apiIpRateLimiter(req, res, next);
   });
@@ -1782,7 +1779,7 @@ export function createApiApp() {
     res.json({
       status: 'ok',
       dependencies: {
-        api_server: { status: 'ok', detail: 'Express API with Firebase ID token verification' },
+        api_server: { status: 'ok', detail: 'Express API (open workspace, no login required)' },
         database: USE_CLOUDSQL
           ? { status: 'ok', detail: 'Cloud SQL for PostgreSQL (configured)' }
           : { status: 'local', detail: 'Local fallback store (configure SQL_* env vars for PostgreSQL)' },
@@ -1794,9 +1791,9 @@ export function createApiApp() {
     res.json({
       app_name: 'Agent Orchestration System',
       runtime_label: USE_CLOUDSQL
-        ? 'Cloud SQL for PostgreSQL + Firebase Google Sign-In'
-        : 'Local Workspace Sandbox + Firebase Google Sign-In',
-      auth_mode: 'firebase_google',
+        ? 'Cloud SQL for PostgreSQL'
+        : 'Local Workspace Sandbox',
+      auth_mode: 'none',
       default_provider: pickDefaultConfiguredProvider(),
       default_memory_scope: 'default',
       providers: getProviderStatus(),
@@ -1805,9 +1802,9 @@ export function createApiApp() {
     });
   });
 
-  app.get('/api/runs', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
+  app.get('/api/runs', userReadLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const filter = String(req.query.status || 'all');
       const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit ?? '50'), 10) || 50));
       const offset = Math.max(0, Number.parseInt(String(req.query.offset ?? '0'), 10) || 0);
@@ -1824,9 +1821,9 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/runs/:runId', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
+  app.get('/api/runs/:runId', userReadLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const run = USE_CLOUDSQL && dbUserId !== null
         ? await dbGetRun(dbUserId, req.params.runId)
         : store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid) ?? null;
@@ -1837,9 +1834,9 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/runs/:runId/events', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
+  app.get('/api/runs/:runId/events', userReadLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const run = USE_CLOUDSQL && dbUserId !== null
         ? await dbGetRun(dbUserId, req.params.runId)
         : store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid) ?? null;
@@ -1853,9 +1850,9 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/runs', requireAuth, runRateLimiter, async (req: AuthRequest, res: Response) => {
+  app.post('/api/runs', runRateLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const idemKey = String(req.header('Idempotency-Key') || '').trim().slice(0, 128) || null;
       if (idemKey) {
         const existing = USE_CLOUDSQL && dbUserId !== null
@@ -1950,9 +1947,9 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/runs/:runId/cancel', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
+  app.post('/api/runs/:runId/cancel', userWriteLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       let run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid);
       if (!run && USE_CLOUDSQL && dbUserId !== null) {
         const dbRun = await dbGetRun(dbUserId, req.params.runId);
@@ -1979,9 +1976,9 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/runs/:runId/retry', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
+  app.post('/api/runs/:runId/retry', userWriteLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       let run = store.runs.find((r) => r.id === req.params.runId && r.owner_id === uid);
       if (!run && USE_CLOUDSQL && dbUserId !== null) {
         const dbRun = await dbGetRun(dbUserId, req.params.runId);
@@ -2022,9 +2019,9 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/reviews', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
+  app.get('/api/reviews', userReadLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const state = String(req.query.state || 'all');
       const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit ?? '50'), 10) || 50));
       const offset = Math.max(0, Number.parseInt(String(req.query.offset ?? '0'), 10) || 0);
@@ -2041,9 +2038,9 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/reviews/:reviewId/decision', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
+  app.post('/api/reviews/:reviewId/decision', userWriteLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       let item = store.reviews.find((r) => r.id === req.params.reviewId && r.owner_id === uid);
       if (!item && USE_CLOUDSQL && dbUserId !== null) {
         const dbItem = await dbGetReview(dbUserId, req.params.reviewId);
@@ -2148,9 +2145,9 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/memory', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
+  app.get('/api/memory', userReadLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const scopeRaw = String(req.query.scope || 'all');
       const q = String(req.query.q || '').trim().slice(0, 200).toLowerCase();
       const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? '50'), 10) || 50));
@@ -2175,9 +2172,9 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/memory', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
+  app.post('/api/memory', userWriteLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const content = String(req.body?.content ?? '').trim();
       const category = String(req.body?.category ?? 'knowledge') as MemoryItem['category'];
       let scope = 'default';
@@ -2221,9 +2218,9 @@ export function createApiApp() {
     }
   });
 
-  app.delete('/api/memory/:id', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
+  app.delete('/api/memory/:id', userWriteLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       if (USE_CLOUDSQL && dbUserId !== null) {
         const deleted = await dbSoftDeleteMemory(dbUserId, req.params.id);
         if (!deleted) return res.status(404).json({ code: 'memory_not_found', message: 'Memory item not found.' });
@@ -2242,9 +2239,9 @@ export function createApiApp() {
     }
   });
 
-  app.delete('/api/memory', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
+  app.delete('/api/memory', userWriteLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       let scope: string;
       try {
         scope = validateScopeName(String(req.query.scope ?? ''));
@@ -2277,9 +2274,9 @@ export function createApiApp() {
     }
   });
 
-  app.get('/api/documents', requireAuth, userReadLimiter, async (req: AuthRequest, res: Response) => {
+  app.get('/api/documents', userReadLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const scopeRaw = String(req.query.scope || 'all');
       const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? '100'), 10) || 100));
       let validatedScope = 'all';
@@ -2302,9 +2299,9 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/documents', requireAuth, userWriteLimiter, async (req: AuthRequest, res: Response) => {
+  app.post('/api/documents', userWriteLimiter, async (req: Request, res: Response) => {
     try {
-      const { uid, dbUserId } = await resolveAuthOwner(req);
+      const { uid, dbUserId } = await resolveWorkspaceOwner();
       const title = String(req.body?.title ?? '').trim();
       const content = String(req.body?.content ?? '').trim();
       if (!title || !content) {

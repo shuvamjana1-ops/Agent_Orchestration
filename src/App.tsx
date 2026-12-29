@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Banner } from '@astryxdesign/core/Banner';
 import {
@@ -7,20 +6,15 @@ import {
   Bookmark,
   CheckSquare,
   Clock,
-  LogOut,
-  Moon,
   Plus,
   Settings,
-  Sun,
-  User as UserIcon,
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { api, setSessionExpiredHandler } from './api';
-import { auth, logOut } from './lib/firebase';
+import { api } from './api';
 import { useThemeMode, type ThemeMode } from './lib/theme';
-import { AuthGate, AuthLoadingScreen } from './components/AuthGate';
 import { BrandLogo } from './components/BrandLogo';
+import { LiquidThemeToggle } from './components/LiquidThemeToggle';
 import { MemoryView } from './components/MemoryView';
 import { NewTaskView } from './components/NewTaskView';
 import { ReviewInboxView } from './components/ReviewInboxView';
@@ -28,7 +22,6 @@ import { RunsView } from './components/RunsView';
 import { SettingsView } from './components/SettingsView';
 import {
   DesktopSidebar,
-  MobileSidebar,
   Sidebar,
   SidebarLink,
   useSidebar,
@@ -50,64 +43,11 @@ function BrandMark({ showLabel, flush }: { showLabel: boolean; flush?: boolean }
   );
 }
 
-function ThemeToggleButton({
-  theme,
-  onToggle,
-  compact,
-}: {
-  theme: ThemeMode;
-  onToggle: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  compact?: boolean;
-}) {
-  const shouldReduceMotion = useReducedMotion();
-  const isDark = theme === 'dark';
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      aria-pressed={!isDark}
-      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className={
-        compact
-          ? 'mx-auto flex h-11 w-11 items-center justify-center rounded-full text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
-          : 'flex min-h-[44px] w-full items-center gap-3 rounded-full px-3 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]'
-      }
-    >
-      <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={theme}
-            initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.65, rotate: -45 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.65, rotate: 45 }}
-            transition={
-              shouldReduceMotion
-                ? { duration: 0 }
-                : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
-            }
-            className="flex items-center justify-center"
-          >
-            {isDark ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )}
-          </motion.span>
-        </AnimatePresence>
-      </span>
-      {!compact && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
-    </button>
-  );
-}
-
 function SidebarContent({
   tab,
   setTab,
   setSelectedRunId,
   pendingReviews,
-  user,
-  onSignOut,
   theme,
   onToggleTheme,
 }: {
@@ -115,8 +55,6 @@ function SidebarContent({
   setTab: (tab: Tab) => void;
   setSelectedRunId: (id: string | null) => void;
   pendingReviews: number;
-  user: User;
-  onSignOut: () => void;
   theme: ThemeMode;
   onToggleTheme: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
@@ -158,9 +96,6 @@ function SidebarContent({
     };
   });
 
-  const userLabel = user.displayName || user.email || 'Account';
-  const userSub = user.email || 'Signed in';
-
   const body = (
     <div className="flex h-full flex-col justify-between gap-6">
       <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
@@ -172,34 +107,13 @@ function SidebarContent({
         </nav>
       </div>
 
-      <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-4">
-        <ThemeToggleButton theme={theme} onToggle={onToggleTheme} compact={!open} />
-        {open ? (
-          <div className="min-w-0 space-y-2 pt-2">
-            <div className="min-w-0 px-3">
-              <p className="truncate text-[13px] font-medium text-[var(--cc-text)]">{userLabel}</p>
-              <p className="truncate text-[12px] text-[var(--cc-text-secondary)]">{userSub}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="flex min-h-[44px] w-full items-center gap-3 rounded-full px-3 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
-            >
-              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Sign out</span>
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={onSignOut}
-            aria-label="Sign out"
-            title={`Sign out (${userLabel})`}
-            className="mx-auto flex h-11 w-11 items-center justify-center rounded-full text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
+      <div className="border-t border-[var(--cc-border-subtle)] pt-4">
+        <LiquidThemeToggle
+          theme={theme}
+          onToggle={onToggleTheme}
+          compact={!open}
+          fullWidth={open}
+        />
       </div>
     </div>
   );
@@ -207,41 +121,12 @@ function SidebarContent({
   return (
     <>
       <DesktopSidebar>{body}</DesktopSidebar>
-      <MobileSidebar
-        mobileHeader={<BrandMark showLabel flush />}
-        triggerLabel="Account and appearance"
-        triggerIcon={<UserIcon className="h-5 w-5" aria-hidden="true" />}
-      >
-        <div className="flex flex-col gap-4">
-          <div className="min-w-0 space-y-2 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4">
-            <p className="truncate text-[15px] font-semibold text-[var(--cc-text)]">{userLabel}</p>
-            <p className="truncate text-[13px] text-[var(--cc-text-secondary)]">{userSub}</p>
-          </div>
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-pressed={theme === 'light'}
-              className="apple-secondary-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 shrink-0 transition-transform duration-200" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4 shrink-0 transition-transform duration-200" aria-hidden="true" />
-              )}
-              <span>{theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="apple-secondary-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
-            >
-              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Sign out</span>
-            </button>
-          </div>
+      <header className="flex min-h-[64px] w-full items-center justify-between gap-2 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] pb-2 pl-[max(var(--mobile-gutter),var(--safe-left))] pr-[max(var(--mobile-gutter),var(--safe-right))] pt-[max(var(--space-sm),var(--safe-top))] md:hidden">
+        <div className="min-w-0 flex-1">
+          <BrandMark showLabel flush />
         </div>
-      </MobileSidebar>
+        <LiquidThemeToggle theme={theme} onToggle={onToggleTheme} showLabel={false} />
+      </header>
     </>
   );
 }
@@ -334,9 +219,6 @@ function MobileBottomNav({
 
 export default function App() {
   const { theme, toggleTheme, announcement } = useThemeMode();
-  const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [sessionExpired, setSessionExpired] = useState(false);
   const [offline, setOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
@@ -354,24 +236,25 @@ export default function App() {
   const [pendingReviews, setPendingReviews] = useState(0);
   const shouldReduceMotion = useReducedMotion();
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-      if (nextUser) {
-        setSessionExpired(false);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    setSessionExpiredHandler(() => {
-      setSessionExpired(true);
-      void logOut().catch(() => undefined);
-    });
-    return () => setSessionExpiredHandler(null);
-  }, []);
+  const refreshMeta = async () => {
+    try {
+      const [cfg, hlth, reviews] = await Promise.all([
+        api.settings(),
+        api.health(),
+        api.listReviews('pending'),
+      ]);
+      setSettings(cfg);
+      setHealth(hlth);
+      setPendingReviews(reviews.length);
+      setMetaError(null);
+    } catch (err) {
+      setMetaError(
+        err instanceof Error
+          ? err.message
+          : 'Could not reach the server. Check your connection and try again.',
+      );
+    }
+  };
 
   useEffect(() => {
     const handleOffline = () => {
@@ -391,29 +274,9 @@ export default function App() {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, [user]);
-
-  const refreshMeta = async () => {
-    try {
-      const [cfg, hlth] = await Promise.all([api.settings(), api.health()]);
-      setSettings(cfg);
-      setHealth(hlth);
-      setMetaError(null);
-      if (auth.currentUser) {
-        const reviews = await api.listReviews('pending');
-        setPendingReviews(reviews.length);
-      }
-    } catch (err) {
-      setMetaError(
-        err instanceof Error
-          ? err.message
-          : 'Could not reach the server. Check your connection and try again.',
-      );
-    }
-  };
+  }, []);
 
   useEffect(() => {
-    if (!user) return;
     void refreshMeta();
     const timer = window.setInterval(() => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
@@ -423,14 +286,7 @@ export default function App() {
         .catch(() => undefined);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [user]);
-
-  const handleSignOut = async () => {
-    setSessionExpired(false);
-    setPendingReviews(0);
-    setSelectedRunId(null);
-    await logOut().catch(() => undefined);
-  };
+  }, []);
 
   const handleRunCreated = (run: RunRecord) => {
     setSelectedRunId(run.id);
@@ -442,22 +298,6 @@ export default function App() {
     setSelectedRunId(runId);
     setTab('runs');
   };
-
-  if (!authReady) {
-    return <AuthLoadingScreen />;
-  }
-
-  if (!user) {
-    return (
-      <AuthGate
-        sessionExpired={sessionExpired}
-        offline={offline}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        themeAnnouncement={announcement}
-      />
-    );
-  }
 
   return (
     <div
@@ -480,8 +320,6 @@ export default function App() {
           setTab={setTab}
           setSelectedRunId={setSelectedRunId}
           pendingReviews={pendingReviews}
-          user={user}
-          onSignOut={() => void handleSignOut()}
           theme={theme}
           onToggleTheme={toggleTheme}
         />

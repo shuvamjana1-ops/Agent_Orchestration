@@ -96,25 +96,161 @@ export function ErrorNotice({
   );
 }
 
-export function ListSkeleton({ rows = 3 }: { rows?: number }) {
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div
+    <section
       role="status"
-      aria-label="Loading"
-      className="apple-surface space-y-4 rounded-2xl p-4 md:rounded-3xl md:p-6"
+      aria-live="polite"
+      aria-label="Loading tasks"
+      className="apple-surface overflow-hidden rounded-2xl md:rounded-3xl"
     >
-      {Array.from({ length: rows }).map((_, idx) => (
-        <div
-          key={idx}
-          className="flex flex-col gap-2 border-b border-[var(--cc-border-subtle)] pb-4 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-4 w-2/3 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
-            <div className="h-3 w-1/3 animate-pulse rounded-full bg-[var(--cc-skeleton-soft)]" />
-          </div>
-          <div className="h-6 w-20 shrink-0 animate-pulse rounded-full bg-[var(--cc-skeleton)]" />
+      <span className="sr-only">Loading…</span>
+      <ul className="divide-y divide-[var(--cc-border-subtle)]">
+        {Array.from({ length: rows }).map((_, idx) => (
+          <li
+            key={idx}
+            className="flex min-h-[64px] flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between md:px-6 md:py-4"
+          >
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="cc-skeleton-bar cc-skeleton-bar--strong h-4 w-3/4 max-w-md rounded-full" />
+              <div className="cc-skeleton-bar h-3 w-1/2 max-w-[220px] rounded-full" />
+            </div>
+            <div className="cc-skeleton-bar cc-skeleton-bar--strong h-6 w-24 shrink-0 rounded-full" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function RunDetailSkeleton() {
+  return (
+    <div role="status" aria-live="polite" aria-label="Loading task details" className="mx-auto max-w-3xl space-y-6 md:py-4">
+      <span className="sr-only">Loading task details…</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="cc-skeleton-bar h-12 w-36 rounded-full md:h-11" />
+        <div className="flex gap-2">
+          <div className="cc-skeleton-bar h-12 w-24 rounded-full md:h-11" />
+          <div className="cc-skeleton-bar h-12 w-12 rounded-full md:h-11 md:w-11" />
         </div>
+      </div>
+      <section className="apple-surface space-y-4 rounded-2xl p-4 md:space-y-6 md:rounded-3xl md:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="cc-skeleton-bar cc-skeleton-bar--strong h-6 w-2/3 rounded-full" />
+            <div className="cc-skeleton-bar h-3 w-48 rounded-full" />
+          </div>
+          <div className="cc-skeleton-bar cc-skeleton-bar--strong h-6 w-20 rounded-full" />
+        </div>
+        <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-4 md:pt-6">
+          <div className="cc-skeleton-bar cc-skeleton-bar--strong h-4 w-20 rounded-full" />
+          <div className="cc-skeleton-bar h-4 w-full rounded-full" />
+          <div className="cc-skeleton-bar h-4 w-5/6 rounded-full" />
+          <div className="cc-skeleton-bar h-4 w-2/3 rounded-full" />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function ReviewListSkeleton({ cards = 2 }: { cards?: number }) {
+  return (
+    <div role="status" aria-live="polite" aria-label="Loading reviews" className="space-y-4 md:space-y-6">
+      <span className="sr-only">Loading items needing review…</span>
+      {Array.from({ length: cards }).map((_, idx) => (
+        <section
+          key={idx}
+          className="apple-surface space-y-4 rounded-2xl p-4 md:space-y-6 md:rounded-3xl md:p-8"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="cc-skeleton-bar h-5 w-28 rounded-full" />
+            <div className="cc-skeleton-bar h-4 w-32 rounded-full" />
+          </div>
+          <div className="cc-skeleton-bar h-16 w-full rounded-2xl" />
+          <div className="grid gap-4 sm:grid-cols-2 md:gap-6">
+            <div className="space-y-2">
+              <div className="cc-skeleton-bar h-3 w-24 rounded-full" />
+              <div className="cc-skeleton-bar cc-skeleton-bar--strong h-4 w-full rounded-full" />
+            </div>
+            <div className="space-y-2">
+              <div className="cc-skeleton-bar h-3 w-28 rounded-full" />
+              <div className="cc-skeleton-bar cc-skeleton-bar--strong h-4 w-4/5 rounded-full" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 border-t border-[var(--cc-border-subtle)] pt-4 sm:flex-row">
+            <div className="cc-skeleton-bar cc-skeleton-bar--strong h-12 w-full rounded-full sm:w-44 md:h-11" />
+            <div className="cc-skeleton-bar h-12 w-full rounded-full sm:w-36 md:h-11" />
+          </div>
+        </section>
       ))}
+    </div>
+  );
+}
+
+export function NotesListSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <section
+      role="status"
+      aria-live="polite"
+      aria-label="Loading notes"
+      className="apple-surface overflow-hidden rounded-2xl md:rounded-3xl"
+    >
+      <span className="sr-only">Loading notes…</span>
+      <ul className="divide-y divide-[var(--cc-border-subtle)]">
+        {Array.from({ length: rows }).map((_, idx) => (
+          <li
+            key={idx}
+            className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between md:px-6 md:py-5"
+          >
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="cc-skeleton-bar cc-skeleton-bar--strong h-4 w-full max-w-lg rounded-full" />
+              <div className="cc-skeleton-bar h-4 w-2/3 max-w-sm rounded-full" />
+              <div className="cc-skeleton-bar h-3 w-40 rounded-full" />
+            </div>
+            <div className="cc-skeleton-bar h-12 w-full shrink-0 rounded-full sm:w-36 md:h-11" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function SettingsSkeleton() {
+  return (
+    <div role="status" aria-live="polite" aria-label="Loading settings" className="mx-auto max-w-3xl space-y-6 md:py-6">
+      <span className="sr-only">Loading settings…</span>
+      <header className="space-y-2">
+        <div className="cc-skeleton-bar cc-skeleton-bar--strong h-8 w-36 rounded-full" />
+        <div className="cc-skeleton-bar h-4 w-full max-w-md rounded-full" />
+      </header>
+      <section className="apple-surface space-y-4 rounded-2xl p-4 md:rounded-3xl md:p-8">
+        <div className="cc-skeleton-bar cc-skeleton-bar--strong h-5 w-28 rounded-full" />
+        <div className="divide-y divide-[var(--cc-border-subtle)]">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="flex items-center justify-between gap-4 py-4">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="cc-skeleton-bar cc-skeleton-bar--strong h-4 w-48 rounded-full" />
+                <div className="cc-skeleton-bar h-3 w-32 rounded-full" />
+              </div>
+              <div className="cc-skeleton-bar cc-skeleton-bar--strong h-6 w-20 shrink-0 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="apple-surface space-y-4 rounded-2xl p-4 md:rounded-3xl md:p-8">
+        <div className="cc-skeleton-bar cc-skeleton-bar--strong h-5 w-32 rounded-full" />
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((idx) => (
+            <div key={idx} className="space-y-2 py-2">
+              <div className="cc-skeleton-bar h-3 w-24 rounded-full" />
+              <div className="cc-skeleton-bar cc-skeleton-bar--strong h-6 w-12 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="apple-surface rounded-2xl p-4 md:rounded-3xl md:p-8">
+        <div className="cc-skeleton-bar h-6 w-56 rounded-full" />
+      </section>
     </div>
   );
 }

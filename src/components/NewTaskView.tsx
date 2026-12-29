@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { api, ApiError } from '../api';
 import type { PublicSettings, RunRecord } from '../types';
+import { ConfirmMorphButton, type ConfirmButtonState } from './ConfirmMorphButton';
 import { ErrorNotice } from './StatusBadge';
 
 type ProviderChoice = 'gemini' | 'openai' | 'groq' | 'openrouter';
@@ -55,8 +56,8 @@ function getSubmitRecoveryHint(err: ApiError): string {
   if (code === 'timeout' || err.status === 408) {
     return 'That took too long to finish. Check your connection and try again.';
   }
-  if (code === 'session_expired' || err.status === 401) {
-    return 'Your sign-in expired. Please sign in with Google again.';
+  if (err.status === 401) {
+    return 'The server rejected this request. Refresh the page and try again.';
   }
   if (err.status === 409) {
     return 'This task clashed with a recent update. Open History and try again.';
@@ -97,9 +98,18 @@ export function NewTaskView({
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [requestUnknownTool, setRequestUnknownTool] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitState, setSubmitState] = useState<ConfirmButtonState>('idle');
   const [error, setError] = useState<SubmitError | null>(null);
+  const successTimerRef = useRef<number | null>(null);
   const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current !== null) {
+        window.clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!providerInitialized && settings) {
@@ -135,15 +145,17 @@ export function NewTaskView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitState === 'loading' || submitState === 'success') return;
     setError(null);
     if (!task.trim()) {
+      setSubmitState('error');
       setError({
         message: 'Please describe what you need help with first.',
         recovery: 'Type a task above or pick one of the starter examples.',
       });
       return;
     }
-    setSubmitting(true);
+    setSubmitState('loading');
     try {
       const run = await api.createRun(
         {
@@ -158,8 +170,19 @@ export function NewTaskView({
         crypto.randomUUID(),
       );
       setTask('');
-      onRunCreated(run);
+      setSubmitState('success');
+      if (successTimerRef.current !== null) {
+        window.clearTimeout(successTimerRef.current);
+      }
+      successTimerRef.current = window.setTimeout(
+        () => {
+          successTimerRef.current = null;
+          onRunCreated(run);
+        },
+        shouldReduceMotion ? 250 : 600,
+      );
     } catch (err) {
+      setSubmitState('error');
       if (err instanceof ApiError) {
         setError({
           message: err.message,
@@ -171,8 +194,6 @@ export function NewTaskView({
           recovery: 'Check your connection and try again.',
         });
       }
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -208,6 +229,7 @@ export function NewTaskView({
               onChange={(e) => {
                 setTask(e.target.value);
                 if (error) setError(null);
+                if (submitState === 'error') setSubmitState('idle');
               }}
               placeholder="Ask a question, do quick math, or paste notes to summarize…"
               aria-describedby="starter-examples-label"
@@ -231,6 +253,7 @@ export function NewTaskView({
                   onClick={() => {
                     setTask(example.prompt);
                     if (error) setError(null);
+                    if (submitState === 'error') setSubmitState('idle');
                   }}
                   className="inline-flex min-h-[48px] items-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] px-4 py-2 text-[14px] font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:text-[13px]"
                 >
@@ -250,13 +273,15 @@ export function NewTaskView({
               {task.trim() ? <span> · Unsaved draft</span> : null}
             </div>
 
-            <button
+            <ConfirmMorphButton
               type="submit"
-              disabled={submitting}
-              className="apple-primary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-[16px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cc-surface)] md:w-auto md:shrink-0 md:px-8 md:text-[15px]"
-            >
-              {submitting ? 'Starting…' : 'Start task'}
-            </button>
+              state={submitState}
+              idleLabel="Start task"
+              loadingLabel="Starting…"
+              successLabel="Started"
+              errorLabel="Try again"
+              className="w-full text-[16px] md:w-auto md:shrink-0 md:px-8 md:text-[15px]"
+            />
           </div>
 
           {/* Secondary settings tucked cleanly inside an expandable menu */}
@@ -319,6 +344,7 @@ export function NewTaskView({
                             setProvider(next);
                             setSelectedModel(settings?.providers?.[next]?.default_model ?? '');
                             if (error) setError(null);
+                            if (submitState === 'error') setSubmitState('idle');
                           }}
                           className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"
                         >
@@ -346,6 +372,7 @@ export function NewTaskView({
                               onChange={(e) => {
                                 setSelectedModel(e.target.value);
                                 if (error) setError(null);
+                                if (submitState === 'error') setSubmitState('idle');
                               }}
                               className="mt-2 h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:mt-1 md:h-11 md:px-3 md:text-[13px]"
                             >
@@ -381,6 +408,7 @@ export function NewTaskView({
                           onChange={(e) => {
                             setMemoryScope(e.target.value);
                             if (error) setError(null);
+                            if (submitState === 'error') setSubmitState('idle');
                           }}
                           disabled={!memoryEnabled}
                           className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] disabled:opacity-45 focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"

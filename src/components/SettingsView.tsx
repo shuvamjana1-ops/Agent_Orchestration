@@ -4,7 +4,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import type { PublicSettings } from '../types';
-import { ListSkeleton } from './StatusBadge';
+import { SettingsSkeleton } from './StatusBadge';
 
 const PROVIDER_NAMES: Record<string, string> = {
   openai: 'OpenAI',
@@ -26,12 +26,35 @@ export function SettingsView({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const shouldReduceMotion = useReducedMotion();
 
-  if (!settings) {
-    return <ListSkeleton rows={4} />;
-  }
-
   return (
-    <div className="mx-auto max-w-3xl space-y-6 md:py-6">
+    <AnimatePresence mode="wait" initial={false}>
+      {!settings ? (
+        <motion.div
+          key="settings-loading"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={
+            shouldReduceMotion
+              ? { duration: 0 }
+              : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+          }
+        >
+          <SettingsSkeleton />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="settings-ready"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={
+            shouldReduceMotion
+              ? { duration: 0 }
+              : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+          }
+          className="mx-auto max-w-3xl space-y-6 md:py-6"
+        >
       <header className="space-y-2">
         <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
           Settings
@@ -170,6 +193,8 @@ export function SettingsView({
           )}
         </AnimatePresence>
       </section>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
