@@ -7,7 +7,7 @@ function renderCode(text: string, keyPrefix: string): ReactNode[] {
       return (
         <code
           key={`${keyPrefix}-c-${i}`}
-          className="rounded bg-[var(--cc-surface-alt)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--cc-accent)]"
+          className="break-all rounded bg-[var(--cc-surface-alt)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--cc-accent)]"
         >
           {segment.slice(1, -1)}
         </code>

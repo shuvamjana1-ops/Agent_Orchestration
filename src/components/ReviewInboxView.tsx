@@ -75,10 +75,10 @@ export function ReviewInboxView({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-6">
+    <div className="mx-auto max-w-3xl space-y-6 md:py-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
+        <div className="space-y-2">
+          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
             Needs review
           </h1>
           <p className="text-[15px] text-[var(--cc-text-secondary)]">
@@ -90,7 +90,7 @@ export function ReviewInboxView({
           <div
             role="group"
             aria-label="Filter review items"
-            className="inline-flex gap-1 rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1"
+            className="grid w-full grid-cols-3 gap-2 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1 sm:inline-flex sm:w-auto sm:gap-1 sm:rounded-full"
           >
             {([
               ['pending', 'Waiting'],
@@ -104,7 +104,7 @@ export function ReviewInboxView({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setFilter(key)}
-                  className={`relative min-h-[40px] whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
+                  className={`relative min-h-[48px] whitespace-nowrap rounded-xl px-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:min-h-[40px] sm:rounded-full sm:px-4 ${
                     active
                       ? 'font-semibold text-[var(--cc-primary-text)]'
                       : 'text-[var(--cc-text)] hover:text-[var(--cc-text-secondary)]'
@@ -119,7 +119,7 @@ export function ReviewInboxView({
                           ? { duration: 0 }
                           : { type: 'spring', stiffness: 360, damping: 30 }
                       }
-                      className="cc-liquid-pill-active absolute inset-0 rounded-full"
+                      className="cc-liquid-pill-active absolute inset-0 rounded-xl sm:rounded-full"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -144,7 +144,7 @@ export function ReviewInboxView({
       {loading ? (
         <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
-        <section className="apple-surface flex flex-col items-center gap-3 rounded-3xl p-12 text-center">
+        <section className="apple-surface flex flex-col items-center gap-4 rounded-2xl p-6 text-center md:gap-3 md:rounded-3xl md:p-12">
           <CheckCircle2 className="h-8 w-8 text-[var(--cc-text-secondary)]" aria-hidden="true" />
           <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">
             {filter === 'pending' ? 'You are all caught up' : 'Nothing here yet'}
@@ -156,17 +156,17 @@ export function ReviewInboxView({
           </p>
         </section>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6">
           {items.map((item) => (
             <section
               key={item.id}
-              className="apple-surface space-y-6 rounded-3xl p-6 sm:p-8"
+              className="apple-surface space-y-4 rounded-2xl p-4 md:space-y-6 md:rounded-3xl md:p-8"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenRun(item.run_id)}
-                  className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-[var(--cc-accent)] underline underline-offset-4 hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+                  className="inline-flex min-h-[48px] items-center text-[14px] font-medium text-[var(--cc-accent)] underline underline-offset-4 hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:text-[13px]"
                 >
                   Open full task
                 </button>
@@ -201,20 +201,20 @@ export function ReviewInboxView({
                 }
               />
 
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div className="space-y-1">
+              <div className="grid gap-4 sm:grid-cols-2 md:gap-6">
+                <div className="space-y-2">
                   <p className="text-[12px] font-medium text-[var(--cc-text-secondary)]">
                     What you asked
                   </p>
-                  <p className="text-[14px] leading-relaxed text-[var(--cc-text)]">
+                  <p className="break-words text-[14px] leading-relaxed text-[var(--cc-text)]">
                     {item.context_summary}
                   </p>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <p className="text-[12px] font-medium text-[var(--cc-text-secondary)]">
                     Proposed next step
                   </p>
-                  <p className="text-[14px] leading-relaxed text-[var(--cc-text)]">
+                  <p className="break-words text-[14px] leading-relaxed text-[var(--cc-text)]">
                     {item.proposed_action}
                   </p>
                 </div>
@@ -231,9 +231,9 @@ export function ReviewInboxView({
                   ) : null}
                 </div>
               ) : (
-                <div className="space-y-4 border-t border-[var(--cc-border-subtle)] pt-6">
+                <div className="space-y-4 border-t border-[var(--cc-border-subtle)] pt-4 md:pt-6">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1">
+                    <div className="space-y-2">
                       <label
                         htmlFor={`note-${item.id}`}
                         className="block text-[13px] font-medium text-[var(--cc-text-secondary)]"
@@ -246,11 +246,11 @@ export function ReviewInboxView({
                         value={notes[item.id] ?? ''}
                         onChange={(e) => setNotes((m) => ({ ...m, [item.id]: e.target.value }))}
                         placeholder="Why you chose this…"
-                        className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                        className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"
                       />
                     </div>
                     {item.allowed_actions.includes('edit') && (
-                      <div className="space-y-1">
+                      <div className="space-y-2">
                         <label
                           htmlFor={`edit-${item.id}`}
                           className="block text-[13px] font-medium text-[var(--cc-text-secondary)]"
@@ -263,20 +263,20 @@ export function ReviewInboxView({
                           value={edits[item.id] ?? ''}
                           onChange={(e) => setEdits((m) => ({ ...m, [item.id]: e.target.value }))}
                           placeholder="Rewrite what you want instead…"
-                          className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                          className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"
                         />
                       </div>
                     )}
                   </div>
 
-                  {/* One clear primary action + aligned secondary choices */}
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                  {/* One clear primary action + aligned secondary choices (48px, 8px gap on mobile) */}
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center md:gap-3 md:pt-2">
                     {item.allowed_actions.includes('approve') && (
                       <button
                         type="button"
                         disabled={busyId === item.id}
                         onClick={() => decide(item, 'approve')}
-                        className="apple-primary-btn inline-flex min-h-[44px] items-center justify-center rounded-full px-6 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+                        className="apple-primary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:w-auto md:min-h-[44px] md:text-[14px]"
                       >
                         Approve &amp; continue
                       </button>
@@ -286,7 +286,7 @@ export function ReviewInboxView({
                         type="button"
                         disabled={busyId === item.id}
                         onClick={() => decide(item, 'edit')}
-                        className="apple-secondary-btn inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+                        className="apple-secondary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-5 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:w-auto md:min-h-[44px] md:text-[14px]"
                       >
                         Update &amp; continue
                       </button>
@@ -296,7 +296,7 @@ export function ReviewInboxView({
                         type="button"
                         disabled={busyId === item.id}
                         onClick={() => decide(item, 'retry')}
-                        className="apple-secondary-btn inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+                        className="apple-secondary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-5 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:w-auto md:min-h-[44px] md:text-[14px]"
                       >
                         Try again
                       </button>
@@ -306,7 +306,7 @@ export function ReviewInboxView({
                         type="button"
                         disabled={busyId === item.id}
                         onClick={() => decide(item, 'reject')}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] px-5 text-[14px] font-medium text-[var(--cc-error-text)] transition-colors hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+                        className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] px-5 text-[15px] font-medium text-[var(--cc-error-text)] transition-colors hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:w-auto md:min-h-[44px] md:text-[14px]"
                       >
                         Stop task
                       </button>

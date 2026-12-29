@@ -340,9 +340,9 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
   const totalRealToolMs = run.tool_invocations.reduce((sum, t) => sum + (t.duration_ms ?? 0), 0);
 
   return (
-    <div className="space-y-4 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="space-y-4 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4 md:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-2">
           <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
             Step map &amp; timing
           </h3>
@@ -354,7 +354,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
           <div
             role="group"
             aria-label="View mode"
-            className="inline-flex gap-1 rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1"
+            className="grid w-full grid-cols-3 gap-2 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1 sm:inline-flex sm:w-auto sm:gap-1 sm:rounded-full"
           >
             {([
               ['both', 'Both'],
@@ -368,7 +368,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                   type="button"
                   aria-pressed={isCurrent}
                   onClick={() => setViewMode(key)}
-                  className={`relative min-h-[44px] whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
+                  className={`relative min-h-[48px] whitespace-nowrap rounded-xl px-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:min-h-[44px] sm:rounded-full sm:px-4 ${
                     isCurrent
                       ? 'font-semibold text-[var(--cc-primary-text)]'
                       : 'text-[var(--cc-text)] hover:text-[var(--cc-text-secondary)]'
@@ -383,7 +383,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                           ? { duration: 0 }
                           : { type: 'spring', stiffness: 360, damping: 30 }
                       }
-                      className="cc-liquid-pill-active absolute inset-0 rounded-full"
+                      className="cc-liquid-pill-active absolute inset-0 rounded-xl sm:rounded-full"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -395,8 +395,8 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
       </div>
 
       {(viewMode === 'both' || viewMode === 'dag') && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--cc-text-secondary)]">
+        <div className="space-y-4 md:space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--cc-text-secondary)] md:gap-3">
             <span className="inline-flex items-center gap-1">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--cc-success-icon)]" aria-hidden="true" /> Done
             </span>
@@ -425,7 +425,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedId(node.id)}
-                  className={`rounded-xl border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
+                  className={`min-h-[48px] min-w-0 rounded-2xl border p-4 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] md:rounded-xl md:px-3 md:py-2.5 ${
                     NODE_STYLE[node.status]
                   } ${isSelected ? 'ring-2 ring-[var(--cc-border-focus)]' : 'hover:border-[var(--cc-border-focus)]'}`}
                 >
@@ -433,7 +433,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                     <NodeIcon kind={node.kind} status={node.status} />
                     <span className="truncate text-xs font-semibold">{node.label}</span>
                   </div>
-                  <p className="mt-1 truncate text-[11px] opacity-85">{node.subtitle}</p>
+                  <p className="mt-2 truncate text-[11px] opacity-85 md:mt-1">{node.subtitle}</p>
                 </button>
               );
             })}
@@ -451,20 +451,20 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
               </div>
 
               <div
-                className={`grid gap-3 ${isParallel ? 'md:grid-cols-2' : 'grid-cols-1'}`}
+                className={`grid gap-4 md:gap-3 ${isParallel ? 'md:grid-cols-2' : 'grid-cols-1'}`}
                 aria-label="Specialist delegation lanes"
               >
                 {lanes.map((lane) => (
                   <div
                     key={lane.id}
-                    className={`space-y-2 rounded-xl border p-3 ${lane.accent}`}
+                    className={`min-w-0 space-y-2 rounded-2xl border p-4 md:rounded-xl md:p-3 ${lane.accent}`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold ${lane.badgeText}`}>
-                        <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={`inline-flex items-center gap-2 break-all font-mono text-[11px] font-semibold ${lane.badgeText}`}>
+                        <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         {lane.title}
                       </span>
-                      <span className="text-[10px] text-[var(--cc-text-muted)]">{lane.role}</span>
+                      <span className="text-[11px] text-[var(--cc-text-muted)]">{lane.role}</span>
                     </div>
                     <div className="space-y-2">
                       {lane.nodes.map((node) => {
@@ -475,22 +475,22 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                             type="button"
                             aria-pressed={isSelected}
                             onClick={() => setSelectedId(node.id)}
-                            className={`w-full rounded-xl border px-3 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
+                            className={`min-h-[48px] w-full min-w-0 rounded-2xl border p-4 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] md:rounded-xl md:px-3 md:py-2 ${
                               NODE_STYLE[node.status]
                             } ${isSelected ? 'ring-2 ring-[var(--cc-border-focus)]' : 'hover:border-[var(--cc-border-focus)]'}`}
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="flex min-w-0 items-center gap-2">
                                 <NodeIcon kind={node.kind} status={node.status} />
                                 <span className="truncate text-xs font-semibold">{node.label}</span>
                               </span>
                               {typeof node.durationMs === 'number' && (
-                                <span className="shrink-0 font-mono text-[10px] tabular-nums text-[var(--cc-accent)]">
+                                <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--cc-accent)]">
                                   {node.durationMs} ms
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 truncate text-[11px] opacity-85">{node.subtitle}</p>
+                            <p className="mt-2 truncate text-[11px] opacity-85 md:mt-1">{node.subtitle}</p>
                           </button>
                         );
                       })}
@@ -521,7 +521,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedId(node.id)}
-                  className={`rounded-xl border px-3 py-2.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
+                  className={`min-h-[48px] min-w-0 rounded-2xl border p-4 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] md:rounded-xl md:px-3 md:py-2.5 ${
                     NODE_STYLE[node.status]
                   } ${isSelected ? 'ring-2 ring-[var(--cc-border-focus)]' : 'hover:border-[var(--cc-border-focus)]'}`}
                 >
@@ -529,7 +529,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                     <NodeIcon kind={node.kind} status={node.status} />
                     <span className="truncate text-xs font-semibold">{node.label}</span>
                   </div>
-                  <p className="mt-1 truncate text-[11px] opacity-85">{node.subtitle}</p>
+                  <p className="mt-2 truncate text-[11px] opacity-85 md:mt-1">{node.subtitle}</p>
                 </button>
               );
             })}
@@ -538,10 +538,10 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
       )}
 
       {(viewMode === 'both' || viewMode === 'timeline') && (
-        <div className="space-y-2.5 rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3.5">
+        <div className="space-y-4 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4 md:space-y-2.5 md:rounded-xl md:p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--cc-text)]">
-              <Timer className="h-3.5 w-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--cc-text)]">
+              <Timer className="h-3.5 w-3.5 shrink-0 text-[var(--cc-accent)]" aria-hidden="true" />
               Tool invocation timeline
             </span>
             <span className="font-mono text-[11px] tabular-nums text-[var(--cc-text-secondary)]">
@@ -551,7 +551,7 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
           </div>
 
           {timelineItems.items.length === 0 ? (
-            <p className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)]/60 px-3 py-2 text-xs text-[var(--cc-text-secondary)]">
+            <p className="rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)]/60 p-4 text-xs text-[var(--cc-text-secondary)] md:rounded-xl md:px-3 md:py-2">
               No tool invocations recorded yet. Once a specialist executes a tool, its latency bar and payload will appear here.
             </p>
           ) : (
@@ -567,18 +567,18 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedId(nodeId)}
-                      className={`w-full rounded-xl border p-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] ${
+                      className={`min-h-[48px] w-full rounded-2xl border p-4 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--cc-border-focus)] md:rounded-xl md:p-2.5 ${
                         isSelected
                           ? 'border-[var(--cc-border-focus)] bg-[var(--cc-surface)]'
                           : 'border-[var(--cc-border-subtle)] bg-[var(--cc-surface)]/60 hover:border-[var(--cc-border-focus)]'
                       }`}
                     >
-                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <code className="font-mono font-semibold text-[var(--cc-text)]">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="flex min-w-0 flex-wrap items-center gap-2">
+                          <code className="break-all font-mono font-semibold text-[var(--cc-text)]">
                             {inv.tool_name}
                           </code>
-                          <span className="font-mono text-[var(--cc-text-secondary)]">{inv.specialist}</span>
+                          <span className="break-all font-mono text-[var(--cc-text-secondary)]">{inv.specialist}</span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${
                               inv.status === 'succeeded'
@@ -623,19 +623,19 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
       )}
 
       {active && (
-        <div className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-3.5 text-xs">
+        <div className="space-y-2 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4 text-xs md:rounded-xl md:p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[var(--cc-text)]">{active.label}</span>
-              <span className="font-mono text-[var(--cc-accent)]">actor:{active.actor}</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="break-words font-semibold text-[var(--cc-text)]">{active.label}</span>
+              <span className="break-all font-mono text-[var(--cc-accent)]">actor:{active.actor}</span>
               {active.toolName && (
-                <span className="font-mono text-[var(--cc-accent)]">tool:{active.toolName}</span>
+                <span className="break-all font-mono text-[var(--cc-accent)]">tool:{active.toolName}</span>
               )}
               {active.checkpointId && (
-                <span className="font-mono text-[var(--cc-accent)]">ckpt:{active.checkpointId}</span>
+                <span className="break-all font-mono text-[var(--cc-accent)]">ckpt:{active.checkpointId}</span>
               )}
               {active.errorCode && (
-                <span className="font-mono text-[var(--cc-error-icon)]">err:{active.errorCode}</span>
+                <span className="break-all font-mono text-[var(--cc-error-icon)]">err:{active.errorCode}</span>
               )}
               {typeof active.durationMs === 'number' && (
                 <span className="font-mono tabular-nums text-[var(--cc-text-secondary)]">{active.durationMs} ms</span>
@@ -644,14 +644,14 @@ export function ExecutionGraph({ run, events }: { run: RunRecord; events: RunEve
             <span className="font-medium text-[var(--cc-accent)]">{STATUS_LABEL[active.status]}</span>
           </div>
           {active.inputSummary && (
-            <div className="mt-2">
+            <div className="space-y-2 pt-2">
               <p className="text-[11px] font-medium text-[var(--cc-text-secondary)]">Input</p>
-              <pre className="mt-0.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--cc-text-muted)]">
+              <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--cc-text-muted)]">
                 {active.inputSummary}
               </pre>
             </div>
           )}
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--cc-text)]">
+          <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--cc-text)]">
             {active.detail}
           </pre>
         </div>

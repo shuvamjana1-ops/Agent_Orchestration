@@ -31,9 +31,9 @@ export function SettingsView({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-6">
-      <header className="space-y-1">
-        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
+    <div className="mx-auto max-w-3xl space-y-6 md:py-6">
+      <header className="space-y-2">
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
           Settings
         </h1>
         <p className="text-[15px] text-[var(--cc-text-secondary)]">
@@ -42,20 +42,20 @@ export function SettingsView({
       </header>
 
       {/* Primary settings section: AI services */}
-      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+      <section className="apple-surface rounded-2xl p-4 md:rounded-3xl md:p-8">
         <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">AI services</h2>
         <div className="mt-4 divide-y divide-[var(--cc-border-subtle)]">
           {Object.entries(settings.providers).map(([name, info]) => (
-            <div key={name} className="flex flex-wrap items-start justify-between gap-3 py-4">
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-[15px] font-medium text-[var(--cc-text)]">
+            <div key={name} className="flex flex-wrap items-start justify-between gap-2 py-4">
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="break-words text-[15px] font-medium text-[var(--cc-text)]">
                   {PROVIDER_NAMES[name] ?? name}{' '}
-                  <span className="font-normal text-[var(--cc-text-secondary)]">
+                  <span className="break-all font-normal text-[var(--cc-text-secondary)]">
                     · {info.default_model}
                   </span>
                 </p>
                 {info.reason && (
-                  <p className="text-[13px] text-[var(--cc-text-secondary)]">{info.reason}</p>
+                  <p className="break-words text-[13px] text-[var(--cc-text-secondary)]">{info.reason}</p>
                 )}
               </div>
               <Badge
@@ -74,12 +74,12 @@ export function SettingsView({
       </section>
 
       {/* Clean safety limits summary */}
-      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+      <section className="apple-surface rounded-2xl p-4 md:rounded-3xl md:p-8">
         <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">Safety limits</h2>
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
           {Object.entries(settings.budgets).map(([key, val]) => (
-            <div key={key} className="space-y-1 py-2">
-              <dt className="text-[12px] text-[var(--cc-text-secondary)]">
+            <div key={key} className="min-w-0 space-y-2 py-2">
+              <dt className="break-words text-[12px] text-[var(--cc-text-secondary)]">
                 {key.replaceAll('_', ' ')}
               </dt>
               <dd className="text-[20px] font-semibold tabular-nums text-[var(--cc-text)]">
@@ -91,13 +91,13 @@ export function SettingsView({
       </section>
 
       {/* Technical details tucked neatly into a collapsible menu */}
-      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+      <section className="apple-surface rounded-2xl p-4 md:rounded-3xl md:p-8">
         <button
           type="button"
           aria-expanded={showAdvanced}
           aria-controls="advanced-settings-panel"
           onClick={() => setShowAdvanced((prev) => !prev)}
-          className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+          className="flex min-h-[48px] w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px]"
         >
           <span>System status &amp; allowed actions</span>
           <ChevronDown
@@ -122,43 +122,43 @@ export function SettingsView({
               }
               className="overflow-hidden"
             >
-              <div className="space-y-6 border-t border-[var(--cc-border-subtle)] pt-6">
+              <div className="space-y-4 border-t border-[var(--cc-border-subtle)] pt-4 md:space-y-6 md:pt-6">
                 <div className="space-y-2">
                   <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
                     System status
                   </h3>
-                  <p className="text-[13px] text-[var(--cc-text-secondary)]">
+                  <p className="break-words text-[13px] text-[var(--cc-text-secondary)]">
                     {settings.runtime_label}
                   </p>
                   <div className="divide-y divide-[var(--cc-border-subtle)]">
                     {Object.entries(health?.dependencies ?? {}).map(([dep, info]) => (
                       <div
                         key={dep}
-                        className="flex flex-wrap items-center justify-between gap-2 py-3 text-[13px]"
+                        className="flex flex-wrap items-center justify-between gap-2 py-4 text-[13px] md:py-3"
                       >
-                        <span className="font-mono font-medium text-[var(--cc-text)]">{dep}</span>
-                        <span className="text-[var(--cc-text-secondary)]">{info.detail}</span>
+                        <span className="break-all font-mono font-medium text-[var(--cc-text)]">{dep}</span>
+                        <span className="break-words text-[var(--cc-text-secondary)]">{info.detail}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-6">
+                <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-4 md:pt-6">
                   <h3 className="text-[14px] font-semibold text-[var(--cc-text)]">
                     Allowed low-risk actions
                   </h3>
                   <div className="divide-y divide-[var(--cc-border-subtle)]">
                     {settings.tools.map((tool) => (
-                      <div key={tool.name} className="space-y-1 py-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[13px] font-medium text-[var(--cc-text)]">
+                      <div key={tool.name} className="space-y-2 py-4 md:space-y-1 md:py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="break-all font-mono text-[13px] font-medium text-[var(--cc-text)]">
                             {tool.name}
                           </span>
                           <span className="text-[12px] capitalize text-[var(--cc-text-secondary)]">
                             {tool.risk_level} risk
                           </span>
                         </div>
-                        <p className="text-[13px] text-[var(--cc-text-secondary)]">
+                        <p className="break-words text-[13px] text-[var(--cc-text-secondary)]">
                           {tool.description}
                         </p>
                       </div>

@@ -58,6 +58,13 @@
   font-size: 15px;
 }
 
+@media (max-width: 767px) {
+  .hold-button--sm,
+  .hold-button--md {
+    height: var(--touch-target-mobile, 48px);
+  }
+}
+
 .hold-button--lg {
   height: 52px;
   padding: 0 28px;

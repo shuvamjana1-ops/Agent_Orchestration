@@ -177,10 +177,10 @@ export function NewTaskView({
   };
 
   return (
-    <div className="apple-screen mx-auto w-full max-w-3xl space-y-8 py-2 sm:py-6">
-      {/* Clear, welcoming header — zero jargon */}
-      <header className="space-y-2 px-1">
-        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[34px]">
+    <div className="apple-screen mx-auto w-full max-w-3xl space-y-6 md:space-y-8 md:py-6">
+      {/* Clear, welcoming header — aligned flush to the 16px container edge */}
+      <header className="space-y-2">
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[34px]">
           What would you like help with?
         </h1>
         <p className="max-w-xl text-[15px] leading-relaxed text-[var(--cc-text-secondary)]">
@@ -188,9 +188,9 @@ export function NewTaskView({
         </p>
       </header>
 
-      {/* Main calm task card — generous 8px grid spacing, soft corners, subtle shadow */}
-      <section className="apple-surface rounded-3xl p-6 sm:p-8">
-        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      {/* Main calm task card — 16px equal padding on phone, 32px on desktop */}
+      <section className="apple-surface rounded-2xl p-4 md:rounded-3xl md:p-8">
+        <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6" noValidate>
           {error && <ErrorNotice message={error.message} recovery={error.recovery} />}
 
           {/* Primary input */}
@@ -211,11 +211,11 @@ export function NewTaskView({
               }}
               placeholder="Ask a question, do quick math, or paste notes to summarize…"
               aria-describedby="starter-examples-label"
-              className="min-h-[128px] w-full resize-y rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 py-4 text-[15px] leading-relaxed text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+              className="min-h-[128px] w-full resize-y rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] p-4 text-[16px] leading-relaxed text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:text-[15px]"
             />
           </div>
 
-          {/* Quiet starter examples — 44px touch targets */}
+          {/* Starter examples — 48px touch targets on phone with 8px gap */}
           <div className="space-y-2">
             <p
               id="starter-examples-label"
@@ -232,7 +232,7 @@ export function NewTaskView({
                     setTask(example.prompt);
                     if (error) setError(null);
                   }}
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] px-4 py-2 text-[13px] font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+                  className="inline-flex min-h-[48px] items-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] px-4 py-2 text-[14px] font-medium text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:text-[13px]"
                 >
                   {example.label}
                 </button>
@@ -240,8 +240,8 @@ export function NewTaskView({
             </div>
           </div>
 
-          {/* One clear primary action row */}
-          <div className="flex flex-col-reverse gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between">
+          {/* One clear primary action row — Start task placed in easy thumb reach on mobile */}
+          <div className="flex flex-col gap-4 pt-2 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0 text-[13px] text-[var(--cc-text-secondary)]">
               <span>
                 Using {PROVIDER_LABELS[provider]}
@@ -253,7 +253,7 @@ export function NewTaskView({
             <button
               type="submit"
               disabled={submitting}
-              className="apple-primary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-8 py-3 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cc-surface)] sm:w-auto sm:shrink-0"
+              className="apple-primary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-[16px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cc-surface)] md:w-auto md:shrink-0 md:px-8 md:text-[15px]"
             >
               {submitting ? 'Starting…' : 'Start task'}
             </button>
@@ -266,7 +266,7 @@ export function NewTaskView({
               aria-expanded={showOptions}
               aria-controls="task-options-panel"
               onClick={() => setShowOptions((prev) => !prev)}
-              className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+              className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl px-0 text-left text-[15px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:px-2 md:text-[14px]"
             >
               <span className="inline-flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -294,8 +294,8 @@ export function NewTaskView({
                   }
                   className="overflow-hidden"
                 >
-                  <div className="space-y-6 px-2 pb-2 pt-4">
-                    <div className="grid gap-6 sm:grid-cols-2">
+                  <div className="space-y-4 pt-4 md:space-y-6 md:px-2 md:pb-2">
+                    <div className="grid gap-4 sm:grid-cols-2 md:gap-6">
                       {/* Service & model */}
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -320,7 +320,7 @@ export function NewTaskView({
                             setSelectedModel(settings?.providers?.[next]?.default_model ?? '');
                             if (error) setError(null);
                           }}
-                          className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                          className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"
                         >
                           <option value="gemini">Gemini</option>
                           <option value="openai">OpenAI</option>
@@ -347,7 +347,7 @@ export function NewTaskView({
                                 setSelectedModel(e.target.value);
                                 if (error) setError(null);
                               }}
-                              className="mt-1 h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[13px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                              className="mt-2 h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:mt-1 md:h-11 md:px-3 md:text-[13px]"
                             >
                               {providerModels.map((m) => (
                                 <option key={m} value={m}>
@@ -383,14 +383,14 @@ export function NewTaskView({
                             if (error) setError(null);
                           }}
                           disabled={!memoryEnabled}
-                          className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] disabled:opacity-45 focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                          className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] disabled:opacity-45 focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"
                         />
-                        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 pt-1 text-[13px] text-[var(--cc-text)]">
+                        <label className="flex min-h-[48px] cursor-pointer items-center gap-2 pt-2 text-[14px] text-[var(--cc-text)] md:min-h-[44px] md:gap-3 md:pt-1 md:text-[13px]">
                           <input
                             type="checkbox"
                             checked={memoryEnabled}
                             onChange={(e) => setMemoryEnabled(e.target.checked)}
-                            className="h-4 w-4 rounded border-[var(--cc-border)] accent-[var(--cc-primary)]"
+                            className="h-5 w-5 shrink-0 rounded border-[var(--cc-border)] accent-[var(--cc-primary)] md:h-4 md:w-4"
                           />
                           <span>Remember helpful notes for future tasks</span>
                         </label>
@@ -402,21 +402,21 @@ export function NewTaskView({
                       <p className="text-[13px] font-medium text-[var(--cc-text-secondary)]">
                         Testing options
                       </p>
-                      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[13px] text-[var(--cc-text)]">
+                      <label className="flex min-h-[48px] cursor-pointer items-center gap-2 text-[14px] text-[var(--cc-text)] md:min-h-[44px] md:gap-3 md:text-[13px]">
                         <input
                           type="checkbox"
                           checked={simulateFailure}
                           onChange={(e) => setSimulateFailure(e.target.checked)}
-                          className="h-4 w-4 rounded border-[var(--cc-border)] accent-[var(--cc-primary)]"
+                          className="h-5 w-5 shrink-0 rounded border-[var(--cc-border)] accent-[var(--cc-primary)] md:h-4 md:w-4"
                         />
                         <span>Test a paused task (asks you to review before continuing)</span>
                       </label>
-                      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[13px] text-[var(--cc-text)]">
+                      <label className="flex min-h-[48px] cursor-pointer items-center gap-2 text-[14px] text-[var(--cc-text)] md:min-h-[44px] md:gap-3 md:text-[13px]">
                         <input
                           type="checkbox"
                           checked={requestUnknownTool}
                           onChange={(e) => setRequestUnknownTool(e.target.checked)}
-                          className="h-4 w-4 rounded border-[var(--cc-border)] accent-[var(--cc-primary)]"
+                          className="h-5 w-5 shrink-0 rounded border-[var(--cc-border)] accent-[var(--cc-primary)] md:h-4 md:w-4"
                         />
                         <span>Test blocking an unsafe action (checks safety limits)</span>
                       </label>

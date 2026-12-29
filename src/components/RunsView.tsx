@@ -113,13 +113,13 @@ export function RunsView({
       detail.status === 'waiting_for_review';
 
     return (
-      <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-4">
+      <div className="mx-auto max-w-3xl space-y-6 md:py-4">
         {/* Obvious back navigation */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onSelectRun(null)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-3 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-full px-2 text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:bg-[var(--cc-surface-hover)] hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:px-3"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Back to history</span>
@@ -130,7 +130,7 @@ export function RunsView({
               <button
                 type="button"
                 onClick={() => handleCancel(detail.id)}
-                className="apple-secondary-btn inline-flex min-h-[44px] items-center rounded-full px-4 text-[13px] font-medium"
+                className="apple-secondary-btn inline-flex min-h-[48px] items-center rounded-full px-4 text-[14px] font-medium md:min-h-[44px] md:text-[13px]"
               >
                 Stop task
               </button>
@@ -139,7 +139,7 @@ export function RunsView({
               type="button"
               onClick={() => loadDetail(detail.id)}
               aria-label="Refresh task"
-              className="apple-secondary-btn inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 text-[13px] font-medium"
+              className="apple-secondary-btn inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full text-[13px] font-medium md:min-h-[44px] md:min-w-[44px]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -149,10 +149,10 @@ export function RunsView({
         {error && <ErrorNotice message={error} />}
 
         {/* Main calm summary card */}
-        <section className="apple-surface space-y-6 rounded-3xl p-6 sm:p-8">
+        <section className="apple-surface space-y-4 rounded-2xl p-4 md:space-y-6 md:rounded-3xl md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 flex-1 space-y-2">
-              <h1 className="text-[22px] font-semibold leading-snug tracking-tight text-[var(--cc-text)]">
+              <h1 className="break-words text-[20px] font-semibold leading-snug tracking-tight text-[var(--cc-text)] md:text-[22px]">
                 {detail.task_title}
               </h1>
               <p className="text-[13px] tabular-nums text-[var(--cc-text-secondary)]">
@@ -185,7 +185,7 @@ export function RunsView({
                 <button
                   type="button"
                   onClick={onOpenReviewInbox}
-                  className="apple-primary-btn inline-flex min-h-[44px] items-center rounded-full px-5 text-[13px] font-semibold"
+                  className="apple-primary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-5 text-[14px] font-semibold sm:w-auto md:min-h-[44px] md:text-[13px]"
                 >
                   Review now
                 </button>
@@ -207,7 +207,7 @@ export function RunsView({
 
           {/* Answer shown front and center */}
           {detail.final_result && (
-            <div className="space-y-3 border-t border-[var(--cc-border-subtle)] pt-6">
+            <div className="space-y-2 border-t border-[var(--cc-border-subtle)] pt-4 md:space-y-3 md:pt-6">
               <h2 className="text-[14px] font-semibold text-[var(--cc-text)]">Answer</h2>
               <FormattedOutput text={detail.final_result} />
             </div>
@@ -230,7 +230,7 @@ export function RunsView({
               aria-expanded={showDetails}
               aria-controls="task-technical-details"
               onClick={() => setShowDetails((prev) => !prev)}
-              className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-[14px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+              className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl px-0 text-left text-[15px] font-medium text-[var(--cc-text-secondary)] transition-colors hover:text-[var(--cc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:px-2 md:text-[14px]"
             >
               <span>Technical details</span>
               <ChevronDown
@@ -255,14 +255,14 @@ export function RunsView({
                   }
                   className="overflow-hidden"
                 >
-                  <div className="space-y-6 pt-4">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--cc-text-secondary)]">
-                      <span className="font-mono">id:{detail.id}</span>
-                      <span className="font-mono">thread:{detail.thread_id}</span>
+                  <div className="space-y-4 pt-4 md:space-y-6">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-[var(--cc-text-secondary)]">
+                      <span className="break-all font-mono">id:{detail.id}</span>
+                      <span className="break-all font-mono">thread:{detail.thread_id}</span>
                       {detail.checkpoint_id && (
-                        <span className="font-mono">ckpt:{detail.checkpoint_id}</span>
+                        <span className="break-all font-mono">ckpt:{detail.checkpoint_id}</span>
                       )}
-                      <span>
+                      <span className="break-words">
                         Service: {detail.provider} ({detail.model})
                       </span>
                       <span className="tabular-nums">
@@ -278,8 +278,8 @@ export function RunsView({
                       detail.matched_memory_ids.length > 0 && (
                         <p className="text-[13px] text-[var(--cc-text-secondary)]">
                           Used notes from folder{' '}
-                          <span className="font-mono">{detail.memory_scope}</span>:{' '}
-                          <span className="font-mono">{detail.matched_memory_ids.join(', ')}</span>
+                          <span className="break-all font-mono">{detail.memory_scope}</span>:{' '}
+                          <span className="break-all font-mono">{detail.matched_memory_ids.join(', ')}</span>
                         </p>
                       )
                     )}
@@ -296,15 +296,15 @@ export function RunsView({
                         </p>
                         <div className="divide-y divide-[var(--cc-border-subtle)] rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] px-4">
                           {detail.plan.steps.map((step) => (
-                            <div key={step.step_id} className="py-3">
+                            <div key={step.step_id} className="space-y-2 py-4">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[13px] font-medium text-[var(--cc-text)]">
+                                <span className="min-w-0 break-words text-[13px] font-medium text-[var(--cc-text)]">
                                   {step.title}
                                 </span>
                                 <Badge variant="neutral" label={step.specialist} />
                               </div>
-                              <p className="mt-1 text-[12px] text-[var(--cc-text-secondary)]">
-                                Action: <span className="font-mono">{step.tool_name ?? 'none'}</span>{' '}
+                              <p className="break-words text-[12px] text-[var(--cc-text-secondary)]">
+                                Action: <span className="break-all font-mono">{step.tool_name ?? 'none'}</span>{' '}
                                 · {step.expected_output}
                               </p>
                             </div>
@@ -330,15 +330,15 @@ export function RunsView({
                                   onClick={() =>
                                     setExpandedTools((m) => ({ ...m, [inv.id]: !open }))
                                   }
-                                  className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2 text-left text-[13px] hover:bg-[var(--cc-surface-hover)]"
+                                  className="flex min-h-[48px] w-full flex-wrap items-center justify-between gap-2 px-4 py-2 text-left text-[13px] hover:bg-[var(--cc-surface-hover)] md:min-h-[44px]"
                                 >
-                                  <span className="flex items-center gap-2 font-medium text-[var(--cc-text)]">
+                                  <span className="flex min-w-0 flex-wrap items-center gap-2 font-medium text-[var(--cc-text)]">
                                     {open ? (
-                                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                                      <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
                                     ) : (
-                                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                                     )}
-                                    <span className="font-mono">{inv.tool_name}</span>
+                                    <span className="break-all font-mono">{inv.tool_name}</span>
                                     <Badge
                                       variant={
                                         inv.status === 'succeeded'
@@ -352,25 +352,25 @@ export function RunsView({
                                       label={inv.status}
                                     />
                                   </span>
-                                  <span className="font-mono text-[12px] tabular-nums text-[var(--cc-text-secondary)]">
+                                  <span className="shrink-0 font-mono text-[12px] tabular-nums text-[var(--cc-text-secondary)]">
                                     {inv.duration_ms} ms
                                   </span>
                                 </button>
                                 {open && (
-                                  <div className="space-y-2 border-t border-[var(--cc-border-subtle)] px-4 py-3 text-[12px]">
-                                    <div>
+                                  <div className="space-y-4 border-t border-[var(--cc-border-subtle)] p-4 text-[12px]">
+                                    <div className="space-y-2">
                                       <p className="font-medium text-[var(--cc-text-secondary)]">
                                         Input
                                       </p>
-                                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
+                                      <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[var(--cc-text)]">
                                         {inv.input_summary}
                                       </pre>
                                     </div>
-                                    <div>
+                                    <div className="space-y-2">
                                       <p className="font-medium text-[var(--cc-text-secondary)]">
                                         Output
                                       </p>
-                                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[var(--cc-text)]">
+                                      <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[var(--cc-text)]">
                                         {inv.output_summary}
                                       </pre>
                                     </div>
@@ -399,13 +399,13 @@ export function RunsView({
                                   onClick={() =>
                                     setExpandedEvents((m) => ({ ...m, [ev.id]: !open }))
                                   }
-                                  className="flex min-h-[44px] w-full items-start justify-between gap-3 py-3 text-left"
+                                  className="flex min-h-[48px] w-full items-start justify-between gap-2 py-4 text-left md:min-h-[44px] md:gap-3 md:py-3"
                                 >
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-[13px] text-[var(--cc-text)]">
+                                  <div className="min-w-0 flex-1 space-y-1">
+                                    <p className="break-words text-[13px] text-[var(--cc-text)]">
                                       {ev.summary}
                                     </p>
-                                    <p className="mt-0.5 text-[11px] text-[var(--cc-text-secondary)]">
+                                    <p className="break-words text-[11px] text-[var(--cc-text-secondary)]">
                                       #{ev.sequence} · {ev.actor} · {ev.outcome}
                                     </p>
                                   </div>
@@ -414,7 +414,7 @@ export function RunsView({
                                   </span>
                                 </button>
                                 {open && (
-                                  <pre className="mb-3 overflow-x-auto rounded-xl bg-[var(--cc-surface)] p-3 font-mono text-[11px] text-[var(--cc-text)]">
+                                  <pre className="mb-4 overflow-x-auto rounded-xl bg-[var(--cc-surface)] p-4 font-mono text-[11px] text-[var(--cc-text)]">
                                     {JSON.stringify(
                                       {
                                         event_type: ev.event_type,
@@ -443,10 +443,10 @@ export function RunsView({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-6">
+    <div className="mx-auto max-w-3xl space-y-6 md:py-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
+        <div className="space-y-2">
+          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
             History
           </h1>
           <p className="text-[15px] text-[var(--cc-text-secondary)]">
@@ -458,7 +458,7 @@ export function RunsView({
           <div
             role="group"
             aria-label="Filter history"
-            className="inline-flex flex-wrap gap-1 rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1"
+            className="grid w-full grid-cols-4 gap-2 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] p-1 sm:inline-flex sm:w-auto sm:gap-1 sm:rounded-full"
           >
             {([
               ['all', 'All'],
@@ -473,7 +473,7 @@ export function RunsView({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setFilter(key)}
-                  className={`relative min-h-[40px] whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] ${
+                  className={`relative min-h-[48px] whitespace-nowrap rounded-xl px-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:min-h-[40px] sm:rounded-full sm:px-4 sm:text-[13px] ${
                     active
                       ? 'font-semibold text-[var(--cc-primary-text)]'
                       : 'text-[var(--cc-text)] hover:text-[var(--cc-text-secondary)]'
@@ -488,7 +488,7 @@ export function RunsView({
                           ? { duration: 0 }
                           : { type: 'spring', stiffness: 360, damping: 30 }
                       }
-                      className="cc-liquid-pill-active absolute inset-0 rounded-full"
+                      className="cc-liquid-pill-active absolute inset-0 rounded-xl sm:rounded-full"
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -504,7 +504,7 @@ export function RunsView({
       {loading ? (
         <ListSkeleton rows={4} />
       ) : runs.length === 0 ? (
-        <section className="apple-surface flex flex-col items-center gap-3 rounded-3xl p-12 text-center">
+        <section className="apple-surface flex flex-col items-center gap-4 rounded-2xl p-6 text-center md:rounded-3xl md:p-12 md:gap-3">
           <Clock className="h-8 w-8 text-[var(--cc-text-secondary)]" aria-hidden="true" />
           <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">No tasks here yet</h2>
           <p className="max-w-sm text-[14px] text-[var(--cc-text-secondary)]">
@@ -512,14 +512,14 @@ export function RunsView({
           </p>
         </section>
       ) : (
-        <section className="apple-surface overflow-hidden rounded-3xl">
+        <section className="apple-surface overflow-hidden rounded-2xl md:rounded-3xl">
           <ul className="divide-y divide-[var(--cc-border-subtle)]">
             {runs.map((run) => (
               <li key={run.id}>
                 <button
                   type="button"
                   onClick={() => onSelectRun(run.id)}
-                  className="flex min-h-[64px] w-full flex-col gap-2 px-6 py-4 text-left transition-colors hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cc-border-focus)] sm:flex-row sm:items-center sm:justify-between"
+                  className="flex min-h-[64px] w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-[var(--cc-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cc-border-focus)] sm:flex-row sm:items-center sm:justify-between md:px-6 md:py-4"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="truncate text-[15px] font-medium text-[var(--cc-text)]">

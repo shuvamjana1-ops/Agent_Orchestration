@@ -39,9 +39,9 @@ export function AuthLoadingScreen() {
   return (
     <div
       data-astryx-theme="neutral"
-      className="apple-screen cc-liquid-canvas flex min-h-screen items-center justify-center px-4 text-[var(--cc-text)]"
+      className="apple-screen cc-liquid-canvas flex min-h-screen items-center justify-center pb-[max(var(--space-lg),var(--safe-bottom))] pl-[max(var(--mobile-gutter),var(--safe-left))] pr-[max(var(--mobile-gutter),var(--safe-right))] pt-[max(var(--space-lg),var(--safe-top))] text-[var(--cc-text)]"
     >
-      <div className="apple-surface flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl p-8 text-center">
+      <div className="apple-surface flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl p-6 text-center md:p-8">
         <BrandLogo size={44} />
         <Spinner size="md" />
         <p className="text-[15px] font-medium text-[var(--cc-text)]">Opening your workspace…</p>
@@ -79,34 +79,36 @@ export function AuthGate({
   return (
     <div
       data-astryx-theme="neutral"
-      className="apple-screen cc-liquid-canvas flex min-h-screen items-center justify-center px-4 py-10 text-[var(--cc-text)]"
+      className="apple-screen cc-liquid-canvas flex min-h-screen flex-col items-center justify-center gap-6 pb-[max(var(--space-lg),var(--safe-bottom))] pl-[max(var(--mobile-gutter),var(--safe-left))] pr-[max(var(--mobile-gutter),var(--safe-right))] pt-[max(var(--space-lg),var(--safe-top))] text-[var(--cc-text)] md:px-4 md:py-10"
     >
       {onToggleTheme && (
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="apple-secondary-btn fixed right-4 top-4 inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
-        >
-          {theme === 'dark' ? (
-            <>
-              <Sun className="h-4 w-4" aria-hidden="true" />
-              <span>Light</span>
-            </>
-          ) : (
-            <>
-              <Moon className="h-4 w-4" aria-hidden="true" />
-              <span>Dark</span>
-            </>
-          )}
-        </button>
+        <div className="flex w-full max-w-md justify-end md:fixed md:right-4 md:top-4 md:w-auto">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="apple-secondary-btn inline-flex min-h-[48px] items-center gap-2 rounded-full px-4 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] md:min-h-[44px] md:text-[13px]"
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Light</span>
+              </>
+            ) : (
+              <>
+                <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Dark</span>
+              </>
+            )}
+          </button>
+        </div>
       )}
 
-      <section className="apple-surface w-full max-w-md space-y-6 rounded-3xl p-8">
+      <section className="apple-surface w-full max-w-md space-y-6 rounded-3xl p-6 md:p-8">
         <div className="flex flex-col items-center gap-4 text-center">
           <BrandLogo size={48} />
           <div className="space-y-2">
-            <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--cc-text)]">
+            <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] md:text-[26px]">
               Welcome back
             </h1>
             <p className="text-[15px] leading-relaxed text-[var(--cc-text-secondary)]">

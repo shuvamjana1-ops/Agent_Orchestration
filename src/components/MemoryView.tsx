@@ -112,9 +112,9 @@ export function MemoryView() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-2 sm:py-6">
-      <header className="space-y-1">
-        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
+    <div className="mx-auto max-w-3xl space-y-6 md:py-6">
+      <header className="space-y-2">
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--cc-text)] sm:text-[32px]">
           Notes
         </h1>
         <p className="text-[15px] text-[var(--cc-text-secondary)]">
@@ -134,7 +134,7 @@ export function MemoryView() {
       )}
 
       {/* Simple single-focus note creator */}
-      <section className="apple-surface rounded-3xl p-6 sm:p-8">
+      <section className="apple-surface rounded-2xl p-4 md:rounded-3xl md:p-8">
         <form onSubmit={handleSave} className="space-y-4">
           <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">Add a note</h2>
 
@@ -145,11 +145,11 @@ export function MemoryView() {
             value={newContent}
             onChange={(e) => setNewContent(e.target.value)}
             placeholder="Write a helpful fact or preference to remember…"
-            className="min-h-[88px] w-full resize-y rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 py-3 text-[15px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+            className="min-h-[96px] w-full resize-y rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] p-4 text-[16px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:py-3 md:text-[15px]"
           />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
+            <div className="space-y-2">
               <label
                 htmlFor="new-mem-scope"
                 className="block text-[13px] font-medium text-[var(--cc-text-secondary)]"
@@ -161,10 +161,10 @@ export function MemoryView() {
                 type="text"
                 value={newScope}
                 onChange={(e) => setNewScope(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <label
                 htmlFor="new-mem-cat"
                 className="block text-[13px] font-medium text-[var(--cc-text-secondary)]"
@@ -177,7 +177,7 @@ export function MemoryView() {
                 onChange={(e) =>
                   setNewCategory(e.target.value as 'knowledge' | 'preference' | 'episodic')
                 }
-                className="h-11 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-3 text-[14px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+                className="h-12 w-full rounded-xl border border-[var(--cc-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] md:h-11 md:px-3 md:text-[14px]"
               >
                 <option value="knowledge">Fact</option>
                 <option value="preference">Preference</option>
@@ -186,11 +186,11 @@ export function MemoryView() {
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={saving}
-              className="apple-primary-btn inline-flex min-h-[44px] w-full items-center justify-center rounded-full px-6 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:w-auto"
+              className="apple-primary-btn inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-[16px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)] sm:w-auto md:min-h-[44px] md:text-[14px]"
             >
               {saving ? 'Saving…' : 'Save note'}
             </button>
@@ -199,7 +199,7 @@ export function MemoryView() {
       </section>
 
       {/* Search & folder filter */}
-      <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <input
           id="filter-scope"
           type="text"
@@ -207,7 +207,7 @@ export function MemoryView() {
           value={scope}
           onChange={(e) => setScope(e.target.value)}
           placeholder="all or folder name"
-          className="h-11 w-full rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] px-4 text-[14px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] sm:w-44"
+          className="h-12 w-full rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] px-4 text-[16px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] sm:h-11 sm:w-44 sm:text-[14px]"
         />
         <div className="relative flex-1">
           <Search
@@ -221,12 +221,12 @@ export function MemoryView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search notes…"
-            className="h-11 w-full rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] pl-11 pr-4 text-[14px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+            className="h-12 w-full rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] pl-11 pr-4 text-[16px] text-[var(--cc-text)] placeholder:text-[var(--cc-text-secondary)] focus:border-[var(--cc-border-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] sm:h-11 sm:text-[14px]"
           />
         </div>
         <button
           type="submit"
-          className="apple-secondary-btn inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-[14px] font-medium"
+          className="apple-secondary-btn inline-flex min-h-[48px] items-center justify-center rounded-full px-6 text-[15px] font-medium sm:min-h-[44px] sm:px-5 sm:text-[14px]"
         >
           Search
         </button>
@@ -236,7 +236,7 @@ export function MemoryView() {
       {loading ? (
         <ListSkeleton rows={3} />
       ) : items.length === 0 ? (
-        <section className="apple-surface flex flex-col items-center gap-3 rounded-3xl p-12 text-center">
+        <section className="apple-surface flex flex-col items-center gap-4 rounded-2xl p-6 text-center md:gap-3 md:rounded-3xl md:p-12">
           <Bookmark className="h-8 w-8 text-[var(--cc-text-secondary)]" aria-hidden="true" />
           <h2 className="text-[16px] font-semibold text-[var(--cc-text)]">No notes found</h2>
           <p className="max-w-sm text-[14px] text-[var(--cc-text-secondary)]">
@@ -244,16 +244,16 @@ export function MemoryView() {
           </p>
         </section>
       ) : (
-        <section className="apple-surface overflow-hidden rounded-3xl">
+        <section className="apple-surface overflow-hidden rounded-2xl md:rounded-3xl">
           <ul className="divide-y divide-[var(--cc-border-subtle)]">
             {items.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-start sm:justify-between"
+                className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between md:px-6 md:py-5"
               >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-[15px] leading-relaxed text-[var(--cc-text)]">{item.content}</p>
-                  <p className="text-[12px] text-[var(--cc-text-secondary)]">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="break-words text-[15px] leading-relaxed text-[var(--cc-text)]">{item.content}</p>
+                  <p className="break-words text-[12px] text-[var(--cc-text-secondary)]">
                     <span className="capitalize">
                       {item.category === 'knowledge'
                         ? 'Fact'
@@ -311,14 +311,14 @@ export function MemoryView() {
           description={`Type "${scope}" below to confirm removing every note in this folder.`}
           className="rounded-2xl border border-[var(--cc-error-border)] bg-[var(--cc-error-bg)] text-[var(--cc-error-text)]"
         >
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               aria-label={`Confirm folder name ${scope}`}
               value={confirmClearScope}
               onChange={(e) => setConfirmClearScope(e.target.value)}
               placeholder={`Type "${scope}"`}
-              className="h-11 rounded-full border border-[var(--cc-error-border)] bg-[var(--cc-surface-alt)] px-4 text-[14px] text-[var(--cc-text)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)]"
+              className="h-12 w-full rounded-full border border-[var(--cc-error-border)] bg-[var(--cc-surface-alt)] px-4 text-[16px] text-[var(--cc-text)] focus:outline-none focus:ring-2 focus:ring-[var(--cc-accent-ring)] sm:h-11 sm:w-auto sm:text-[14px]"
             />
             <HoldButton
               doneLabel="Cleared"

@@ -111,47 +111,85 @@ export const MobileSidebar = ({
   className,
   children,
   mobileHeader,
+  triggerLabel = 'Account menu',
+  triggerIcon,
   ...props
-}: React.ComponentProps<'div'> & { mobileHeader?: React.ReactNode }) => {
+}: React.ComponentProps<'div'> & {
+  mobileHeader?: React.ReactNode;
+  triggerLabel?: string;
+  triggerIcon?: React.ReactNode;
+}) => {
   const { open, setOpen } = useSidebar();
+  const shouldReduceMotion = useReducedMotion();
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, setOpen]);
   return (
     <div
       className={cn(
-        'flex h-16 w-full flex-row items-center justify-between border-b border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] px-4 md:hidden',
+        'flex min-h-[64px] w-full flex-row items-center justify-between gap-2 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] pb-2 pl-[max(var(--mobile-gutter),var(--safe-left))] pr-[max(var(--mobile-gutter),var(--safe-right))] pt-[max(var(--space-sm),var(--safe-top))] md:hidden',
       )}
       {...props}
     >
-      <div className="min-w-0">{mobileHeader}</div>
-      <button
-        type="button"
-        aria-label="Open menu"
-        onClick={() => setOpen(!open)}
-        className="z-20 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
-      >
-        <Menu className="h-5 w-5" aria-hidden="true" />
-      </button>
+      <div className="min-w-0 flex-1">{mobileHeader}</div>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          aria-label={triggerLabel}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] transition-colors hover:border-[var(--cc-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+        >
+          {triggerIcon ?? <Menu className="h-5 w-5" aria-hidden="true" />}
+        </button>
+      </div>
       <AnimatePresence>
         {open && (
-          <motion.div
-            initial={{ x: '-100%', opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: '-100%', opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(
-              'fixed inset-0 z-[100] flex h-full w-full flex-col justify-between bg-[var(--cc-surface)] p-6 text-[var(--cc-text)]',
-              className,
-            )}
-          >
-            <button
+          <div className="fixed inset-0 z-[100] flex items-end md:hidden" role="dialog" aria-modal="true" aria-label={triggerLabel}>
+            <motion.button
               type="button"
               aria-label="Close menu"
-              className="absolute right-4 top-4 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] hover:border-[var(--cc-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+              initial={shouldReduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
               onClick={() => setOpen(false)}
+              className="absolute inset-0 bg-[var(--cc-overlay)] backdrop-blur-sm"
+            />
+            <motion.div
+              initial={shouldReduceMotion ? false : { y: '100%' }}
+              animate={{ y: 0 }}
+              exit={shouldReduceMotion ? undefined : { y: '100%' }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0 }
+                  : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+              }
+              className={cn(
+                'relative z-10 flex max-h-[85vh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl border-t border-[var(--cc-border-subtle)] bg-[var(--cc-surface)] pb-[max(var(--space-lg),var(--safe-bottom))] pl-[max(var(--mobile-gutter),var(--safe-left))] pr-[max(var(--mobile-gutter),var(--safe-right))] pt-4 text-[var(--cc-text)] shadow-xl',
+                className,
+              )}
             >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <LayoutGroup id="mobile-sidebar-nav">{children}</LayoutGroup>
-          </motion.div>
+              <div className="mx-auto h-1.5 w-10 shrink-0 rounded-full bg-[var(--cc-border)]" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[16px] font-semibold text-[var(--cc-text)]">Account</span>
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] text-[var(--cc-text)] hover:border-[var(--cc-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+                  onClick={() => setOpen(false)}
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+              <LayoutGroup id="mobile-sidebar-nav">{children}</LayoutGroup>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>

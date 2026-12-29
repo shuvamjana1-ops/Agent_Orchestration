@@ -12,6 +12,7 @@ import {
   Plus,
   Settings,
   Sun,
+  User as UserIcon,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -36,9 +37,9 @@ import type { PublicSettings, RunRecord } from './types';
 
 type Tab = 'new' | 'runs' | 'reviews' | 'memory' | 'settings';
 
-function BrandMark({ showLabel }: { showLabel: boolean }) {
+function BrandMark({ showLabel, flush }: { showLabel: boolean; flush?: boolean }) {
   return (
-    <div className="flex items-center gap-3 px-1">
+    <div className={`flex items-center gap-2 ${flush ? 'px-0' : 'px-1'}`}>
       <BrandLogo size={32} />
       {showLabel && (
         <span className="truncate text-[15px] font-semibold tracking-tight text-[var(--cc-text)]">
@@ -187,34 +188,132 @@ function SidebarContent({
   return (
     <>
       <DesktopSidebar>{body}</DesktopSidebar>
-      <MobileSidebar mobileHeader={<BrandMark showLabel />}>
-        <div className="flex h-full flex-col justify-between gap-6 pt-8">
-          <div className="flex flex-1 flex-col overflow-y-auto">
-            <BrandMark showLabel />
-            <nav aria-label="Mobile navigation" className="mt-8 flex flex-col gap-2">
-              {links.map((link) => (
-                <SidebarLink key={link.label} link={link} />
-              ))}
-            </nav>
+      <MobileSidebar
+        mobileHeader={<BrandMark showLabel flush />}
+        triggerLabel="Account and appearance"
+        triggerIcon={<UserIcon className="h-5 w-5" aria-hidden="true" />}
+      >
+        <div className="flex flex-col gap-4">
+          <div className="min-w-0 space-y-2 rounded-2xl border border-[var(--cc-border-subtle)] bg-[var(--cc-surface-alt)] p-4">
+            <p className="truncate text-[15px] font-semibold text-[var(--cc-text)]">{userLabel}</p>
+            <p className="truncate text-[13px] text-[var(--cc-text-secondary)]">{userSub}</p>
           </div>
-          <div className="space-y-3 border-t border-[var(--cc-border-subtle)] pt-4">
-            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
-            <div className="min-w-0 px-3">
-              <p className="truncate text-[14px] font-medium text-[var(--cc-text)]">{userLabel}</p>
-              <p className="truncate text-[12px] text-[var(--cc-text-secondary)]">{userSub}</p>
-            </div>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="apple-secondary-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Switch to light mode</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Switch to dark mode</span>
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={onSignOut}
-              className="apple-secondary-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 text-[14px] font-medium"
+              className="apple-secondary-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-4 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-border-focus)]"
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Sign out</span>
             </button>
           </div>
         </div>
       </MobileSidebar>
     </>
+  );
+}
+
+function MobileBottomNav({
+  tab,
+  setTab,
+  setSelectedRunId,
+  pendingReviews,
+}: {
+  tab: Tab;
+  setTab: (tab: Tab) => void;
+  setSelectedRunId: (id: string | null) => void;
+  pendingReviews: number;
+}) {
+  const shouldReduceMotion = useReducedMotion();
+  const items: Array<{
+    id: Tab;
+    label: string;
+    ariaLabel: string;
+    icon: typeof Plus;
+    badge?: number;
+  }> = [
+    { id: 'new', label: 'Ask', ariaLabel: 'Ask', icon: Plus },
+    { id: 'runs', label: 'History', ariaLabel: 'History', icon: Clock },
+    { id: 'reviews', label: 'Review', ariaLabel: 'Needs review', icon: CheckSquare, badge: pendingReviews },
+    { id: 'memory', label: 'Notes', ariaLabel: 'Notes', icon: Bookmark },
+    { id: 'settings', label: 'Settings', ariaLabel: 'Settings', icon: Settings },
+  ];
+
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--cc-border-subtle)] bg-[var(--cc-surface)]/95 pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] backdrop-blur-md md:hidden"
+    >
+      <ul className="grid h-[var(--mobile-bottom-nav-h)] grid-cols-5 items-stretch">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <li key={item.id} className="min-w-0">
+              <button
+                type="button"
+                aria-label={item.ariaLabel}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  setTab(item.id);
+                  if (item.id === 'runs' && tab !== 'runs') setSelectedRunId(null);
+                }}
+                className={`relative flex h-full min-h-[48px] w-full flex-col items-center justify-center gap-1 px-1 text-[11px] leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--cc-border-focus)] ${
+                  active
+                    ? 'font-semibold text-[var(--cc-text)]'
+                    : 'font-medium text-[var(--cc-text-secondary)] hover:text-[var(--cc-text)]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="mobile-bottom-nav-indicator"
+                    aria-hidden="true"
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 380, damping: 32 }
+                    }
+                    className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-[var(--cc-primary)]"
+                  />
+                )}
+                <span className="relative flex h-6 w-6 items-center justify-center">
+                  <Icon
+                    className={`h-5 w-5 shrink-0 ${
+                      active ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-secondary)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {typeof item.badge === 'number' && item.badge > 0 && (
+                    <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--cc-primary)] px-1 text-[10px] font-semibold tabular-nums text-[var(--cc-primary-text)]">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-full truncate">{item.label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -371,7 +470,7 @@ export default function App() {
 
       <main
         id="main-content"
-        className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-12 lg:py-10"
+        className="min-w-0 flex-1 pb-[calc(var(--mobile-bottom-nav-h)+var(--space-lg)+var(--safe-bottom))] pl-[max(var(--mobile-gutter),var(--safe-left))] pr-[max(var(--mobile-gutter),var(--safe-right))] pt-4 md:px-8 md:py-6 lg:px-12 lg:py-10"
       >
         <div className="mx-auto w-full max-w-4xl space-y-6">
           {offline && (
@@ -405,7 +504,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void refreshMeta()}
-                  className="apple-secondary-btn inline-flex min-h-[44px] items-center rounded-full px-4 text-[13px] font-medium"
+                  className="apple-secondary-btn inline-flex min-h-[48px] items-center rounded-full px-4 text-[14px] font-medium md:min-h-[44px] md:text-[13px]"
                 >
                   Try again
                 </button>
@@ -447,6 +546,13 @@ export default function App() {
           </AnimatePresence>
         </div>
       </main>
+
+      <MobileBottomNav
+        tab={tab}
+        setTab={setTab}
+        setSelectedRunId={setSelectedRunId}
+        pendingReviews={pendingReviews}
+      />
     </div>
   );
 }

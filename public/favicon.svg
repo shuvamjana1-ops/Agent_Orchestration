@@ -1,8 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#2B010B" stroke="#D4193C" stroke-width="4" />
-  <path d="M32 20 L19 42 M32 20 L45 42 M23 42 H41" stroke="#FF6B7A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="32" cy="19" r="8" fill="#FFE7EA" />
-  <circle cx="32" cy="19" r="3" fill="#2B010B" />
-  <circle cx="19" cy="43" r="6.5" fill="#D4193C" stroke="#FFE7EA" stroke-width="2.5" />
-  <circle cx="45" cy="43" r="6.5" fill="#D4193C" stroke="#FFE7EA" stroke-width="2.5" />
+  <style>
+    .bg { fill: #2B010B; stroke: #D4193C; }
+    .line { stroke: #FF6B7A; }
+    .node-top { fill: #FFE7EA; }
+    .node-core { fill: #2B010B; }
+    .node-sub { fill: #D4193C; stroke: #FFE7EA; }
+    @media (prefers-color-scheme: light) {
+      .bg { fill: #540012; stroke: #8F001A; }
+      .node-core { fill: #540012; }
+    }
+  </style>
+  <rect class="bg" x="2" y="2" width="60" height="60" rx="14" stroke-width="4" />
+  <path class="line" d="M32 19 L18.5 43 M32 19 L45.5 43 M22 43 H42" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle class="node-top" cx="32" cy="18.5" r="8.5" />
+  <circle class="node-core" cx="32" cy="18.5" r="3.2" />
+  <circle class="node-sub" cx="18.5" cy="43.5" r="6.8" stroke-width="2.6" />
+  <circle class="node-sub" cx="45.5" cy="43.5" r="6.8" stroke-width="2.6" />
 </svg>
